@@ -1,6 +1,6 @@
 {
-  "name": "Southeast Asia 2027",
-  "short_name": "SE Asia 2027",
+  "name": "Trip map",
+  "short_name": "Trip map",
   "description": "A private trip map.",
   "start_url": "./",
   "scope": "./",

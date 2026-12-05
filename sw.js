@@ -8,7 +8,7 @@
 //    (up to MAX_RUNTIME_TILES, oldest dropped first — like a normal browser cache).
 //    "Save maps for offline" fills a separate, permanent store (CARTO only).
 
-const VERSION = 'v12'; // bump this after changing app files to force phones to refresh
+const VERSION = 'v14'; // bump this after changing app files to force phones to refresh
 const SHELL = 'shell-' + VERSION;
 const FONTS = 'fonts';
 const TILES_RUNTIME = 'tiles-runtime';   // tiles you've viewed (trimmed)
