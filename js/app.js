@@ -9,6 +9,7 @@ import { forgetKey } from './crypto.js';
 import { initCard, openCard, closeCard, indexOfStop } from './card.js';
 import { planTiles, saveTiles, cancelSave } from './offline-maps.js';
 import { initOverview, openOverview } from './overview.js';
+import { initPanels } from './panels.js';
 import { countdown, bookings } from './trip-stats.js';
 
 const $ = s => document.querySelector(s);
@@ -20,6 +21,16 @@ async function start() {
   catch (err) { document.body.classList.remove('locked'); $('#title-sub').textContent = 'Couldn’t load the trip data. ' + err.message; throw err; }
   $('#lock').hidden = true;
   document.body.classList.remove('locked');
+
+  // Keep the legend and hint sitting just above the dock, whatever its height.
+  // (When the dock is swiped away, only its small tab is left at the bottom.)
+  const dock = $('#dock');
+  const dockHidden = () => document.body.classList.contains('dock-hidden');
+  const dockCover = () => dockHidden() ? 50 : dock.offsetHeight + 30;
+  const setDockH = () => document.documentElement.style.setProperty('--dock-h', (dockHidden() ? 0 : dock.offsetHeight) + 'px');
+  new ResizeObserver(setDockH).observe(dock);
+  initPanels({ onChange: setDockH });
+  setDockH();
 
   const map = createMap('map');
   // Start with the style picked in the layers menu on this phone, else the default from config.js.
@@ -56,9 +67,6 @@ async function start() {
     onSettle(w) { const p = pinFor(w.stop); if (p) keepVisible(p.marker.getLatLng()); },
     onOpen(stop) { hideHint(); openCard(indexOfStop(stop.id)); }
   });
-  // Keep the legend and hint sitting just above the dock, whatever its height.
-  const dock = $('#dock');
-  new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 'px')).observe(dock);
 
   // ── Moving dot (off for people who prefer reduced motion) ──
   const routeDot = startRouteDot(map, legLines);
@@ -122,7 +130,7 @@ async function start() {
     const open = document.body.classList.contains('card-open');
     if (open && !isWide()) return $('#sheet').offsetHeight;
     if (document.body.classList.contains('touring')) return $('#tour').offsetHeight + 30;
-    return isWide() ? 0 : $('#dock').offsetHeight + 30;
+    return isWide() ? 0 : dockCover();
   }
 
   // Leave room for the title chip, buttons, the dock and (if open) the card.
@@ -139,7 +147,7 @@ async function start() {
       const size = map.getSize();
       const open = document.body.classList.contains('card-open');
       const visible = isWide()
-        ? { x0: 0, x1: size.x - (open ? $('#sheet').offsetWidth : 0), y0: 90, y1: size.y - (open ? 0 : $('#dock').offsetHeight + 30) }
+        ? { x0: 0, x1: size.x - (open ? $('#sheet').offsetWidth : 0), y0: 90, y1: size.y - (open ? 0 : dockCover()) }
         : { x0: 0, x1: size.x, y0: 100, y1: size.y - bottomCover() };
       const pt = map.latLngToContainerPoint(latlng);
       const m = 40;
