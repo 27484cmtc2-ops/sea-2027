@@ -30,6 +30,8 @@ The trip details are locked with a passphrase, so this public repo and website s
 | `js/card.js` | The city card (bottom sheet / side panel). |
 | `js/offline-maps.js` | "Save maps for offline". |
 | `js/vehicles.js` | The little plane / bus / train / ferry / car icons on the route. |
+| `js/overview.js` | Trip overview (tap the title): countdown, still to book, visa days, all to-dos. |
+| `js/trip-stats.js` | Works out visa days, bookings, to-dos and the countdown. |
 | `js/tour.js` | "Play route": the ▶ button's guided tour, stop by stop. |
 | `js/timeline.js` | Date slider ("Where are we on…"), Today button, budget strip. |
 | `js/data-source.js` | Loads and unlocks the trip (plus Google Sheet overrides, optional). |
@@ -68,6 +70,17 @@ travel day (that leg lights up), and if the next stop starts the day after, it's
 **Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The moving
 vehicle and the budget strip can be switched off in the layers menu; the vehicle is off automatically if
 the phone has "Reduce Motion" turned on.
+
+## Trip overview, visa days and to-dos
+
+Tap the title (top left) for the overview: days to go, how many stays are booked (tap one to open it),
+visa days per country and every to-do in one list.
+
+- **Visa days:** back-to-back stops in one country count as one entry, arrival day = day 1. The limits are in
+  `"visas"` in `trip.json` (e.g. `"<country>": { "days": 30, "how": "…" }`). Rules change, so recheck them
+  before booking. Orange = 3 or fewer spare days, red = over the limit.
+- **To-dos:** tap a box to tick it. Ticks are saved on that phone only (each phone keeps its own). Changing
+  a to-do's wording in `trip.json` un-ticks it.
 
 ## Play route
 
