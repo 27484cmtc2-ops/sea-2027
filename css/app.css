@@ -258,7 +258,7 @@ html[data-basemap="light"] path.route-ground { stroke: #0e8a82; stroke-width: 3p
 .dock {
   position: fixed; z-index: 480;
   left: calc(10px + var(--safe-l)); right: calc(10px + var(--safe-r)); bottom: calc(22px + var(--safe-b));
-  padding: 10px 12px 8px; border-radius: 18px;
+  padding: 14px 12px 8px; border-radius: 18px;
   background: rgba(11, 24, 43, 0.9);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   border: 1px solid rgba(120, 150, 190, 0.22); box-shadow: 0 6px 24px rgba(0,0,0,.4);
@@ -446,3 +446,40 @@ body.touring.card-open .tour { display: none; }
 .lock-card .lock-error { min-height: 18px; margin: 4px 0 10px; color: #ff9a8a; font-size: 13px; }
 body.locked .title-chip, body.locked .controls, body.locked .legend, body.locked .dock, body.locked .hint { visibility: hidden; }
 .link-btn { display: block; margin: 10px 2px 2px; padding: 8px 0; border: 0; background: none; color: var(--muted); font-size: 12.5px; text-decoration: underline; text-align: left; }
+
+/* ── Hide / show the dock and legend (js/panels.js) ─────── */
+.dock-grip {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 72px; height: 18px; padding: 0; border: 0; background: none; display: grid; place-items: center;
+}
+.dock-grip span { width: 38px; height: 4px; border-radius: 2px; background: #3a5274; }
+.legend { padding-right: 30px; transition: transform .3s ease, opacity .3s; }
+.legend-grip {
+  position: absolute; top: 0; right: 0; bottom: 0; width: 28px; padding: 0; border: 0; background: none;
+  display: grid; place-items: center; color: var(--muted);
+}
+.legend-grip svg, .edge-tab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.edge-tab {
+  position: fixed; z-index: 480; display: grid; place-items: center; padding: 0; color: var(--mango);
+  background: rgba(11, 24, 43, 0.9); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(120, 150, 190, 0.3); box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+}
+.edge-tab svg { width: 20px; height: 20px; }
+.dock-tab {
+  left: 50%; transform: translateX(-50%); bottom: calc(30px + var(--safe-b));
+  width: 64px; height: 36px; border-radius: 999px;
+}
+.legend-tab {
+  left: 0; bottom: calc(var(--dock-h, 0px) + 40px + var(--safe-b));
+  width: 30px; height: 48px; border-radius: 0 12px 12px 0; border-left: 0; padding-left: var(--safe-l);
+}
+body.dock-hidden .dock { transform: translateY(calc(100% + 60px)); opacity: 0; pointer-events: none; }
+body.legend-hidden .legend { transform: translateX(calc(-100% - 20px)); opacity: 0; pointer-events: none; }
+body.dock-hidden .dock-tab, body.legend-hidden .legend-tab { opacity: 1; pointer-events: auto; }
+body.card-open .edge-tab, body.touring .edge-tab, body.locked .edge-tab { opacity: 0; pointer-events: none; }
+@media (min-width: 768px) {
+  .dock-tab { left: calc(26px + var(--safe-l)); transform: none; bottom: 30px; }
+  body.card-open.dock-hidden .dock-tab, body.card-open.legend-hidden .legend-tab { opacity: 1; pointer-events: auto; }
+}
