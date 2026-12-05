@@ -1,0 +1,114 @@
+# Trip map
+
+A private, installable route map. Plain HTML/CSS/JS + Leaflet, no build step.
+The trip details are locked with a passphrase, so this public repo and website show nothing personal.
+
+## Privacy
+
+- The real trip details live in `private/trip.json` on your computer only. **Never upload the `private` folder.**
+- `node tools/lock.mjs` scrambles that file into `data/trip.enc.json` (AES-256, key from the passphrase in
+  `private/passphrase.txt`). Only the scrambled file goes online.
+- Each phone asks for the passphrase once and then remembers a key (not the passphrase), so it opens straight
+  away, offline too. Layers menu → **Lock this phone** makes it ask again.
+- **Changing the passphrase:** put the new one in `private/passphrase.txt`, run the lock script, upload
+  `data/trip.enc.json`. Phones then ask for the new one.
+- A published Google Sheet is readable by anyone with its link, so keep only harmless columns there (see below).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `private/trip.json` | **All the trip data** (local only). Edit, then lock and upload. |
+| `data/trip.enc.json` | The locked copy that goes online. |
+| `tools/lock.mjs` | Makes the locked copy. |
+| `js/config.js` | Settings: map tiles, CARTO key, data source, colours. |
+| `index.html`, `css/app.css` | Page layout and styling, lock screen. |
+| `js/app.js` | Start-up, buttons, title chip, lock screen. |
+| `js/crypto.js` | Unlocks the trip data in the browser. |
+| `js/map.js` | Map tiles, route lines, pins, label collision. |
+| `js/geo.js` | The Pacific-centred trick + curved flight lines. |
+| `js/card.js` | The city card (bottom sheet / side panel). |
+| `js/offline-maps.js` | "Save maps for offline". |
+| `js/vehicles.js` | The little plane / bus / train / ferry / car icons on the route. |
+| `js/tour.js` | "Play route": the ▶ button's guided tour, stop by stop. |
+| `js/timeline.js` | Date slider ("Where are we on…"), Today button, budget strip. |
+| `js/data-source.js` | Loads and unlocks the trip (plus Google Sheet overrides, optional). |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Makes it installable and work offline. |
+| `vendor/leaflet/` | Leaflet 1.9.4, stored locally so it works offline. |
+
+## Updating the trip
+
+1. Edit `private/trip.json`.
+2. Run `node tools/lock.mjs`.
+3. Upload `data/trip.enc.json` to the repo's `data` folder. Phones pick it up on the next open (when online).
+
+What's in `trip.json`:
+
+- Booked something? Change `"status": "planned"` to `"booked"` and update `"costCad"`. The pin turns solid orange.
+- Each stop has `stay`, `notes` and `todo` lists: one line per item, in quotes, separated by commas.
+- `"order"` is the pin number. Two visits to the same city share a `"pin"` value, which makes a "1·3" pin.
+- Route lines are in `"legs"` at the bottom. `"kind": "flight"` = orange curve, `"ground"` = dashed teal.
+  A leg's optional `"dayLabel"` is what the date slider says on that travel day (e.g. "Night bus to …");
+  without it the slider uses the leg's `mode`.
+  The vehicle icons come from `mode` (flight → plane, bus, train, ferry, taxi/Grab → car;
+  "Night bus, then ferry" → a bus then a ferry). To choose them yourself, add e.g. `"vehicles": ["bus", "ferry"]`.
+- **Roads:** a ground leg's `"road"` is a list of `[lat, lng]` points the dashed line passes through, so it
+  follows the real highway instead of cutting across water. Legs with `"via"` have one list per part
+  (`[]` for the ferry part). Get a point by right-clicking a spot in Google Maps and clicking the numbers.
+- **Budget strip:** update `"spentCad"` in `"budget"` as you pay for things.
+  `"plannedTotalCad"` is the whole plan; the strip shows how far it is over or under the monthly goal.
+
+If the lock script stops with a JSON error, paste the file into a JSON checker to find the comma or quote.
+After changing code (not data), bump `VERSION` at the top of `sw.js` so phones refresh.
+
+## The date slider
+
+"Where are we on…" at the bottom works out each day from the stop dates: the day you leave a place is a
+travel day (that leg lights up), and if the next stop starts the day after, it's an overnight travel day.
+**Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The moving
+vehicle and the budget strip can be switched off in the layers menu; the vehicle is off automatically if
+the phone has "Reduce Motion" turned on.
+
+## Play route
+
+The ▶ button (top right) plays the trip from home: it zooms out to each leg while the vehicle travels it,
+then zooms in on the next stop. Use the bar at the bottom to go back, pause or skip; tap the place name to
+open its card. Dragging the map pauses it; ■ or × stops it. To change the pace or how close it zooms in,
+edit the numbers at the top of `js/tour.js`.
+
+## Map tiles and the CARTO key
+
+CARTO basemaps need a free key (<https://carto.com/basemaps/apikey>), set as `CARTO_KEY` in `js/config.js`.
+The key is meant to be used in web pages; you can restrict it to your `github.io` address in CARTO's dashboard.
+It also turns on **Save maps for offline**, which only pre-downloads CARTO tiles (OpenStreetMap and Esri
+don't allow bulk downloads). Any area you've already looked at, on any map style, still works offline.
+
+## Hosting (GitHub Pages)
+
+Upload everything **except the `private` folder** (and the hidden `.claude` folder) to a public repo, then
+**Settings → Pages → Deploy from a branch → main, / (root)**. GitHub Pages sites are always public,
+which is why the trip data is locked.
+
+## Add it to both phones
+
+- **iPhone (Safari):** open the link → Share button → **Add to Home Screen** → Add.
+- **Android (Chrome):** open the link → ⋮ menu → **Add to Home screen** / **Install app**.
+
+Open it from the home-screen icon on Wi-Fi, enter the passphrase, then (layers button) **Save maps for
+offline**. On iPhone the home-screen app has its own storage, separate from Safari, so unlock and save the
+maps from the home-screen app.
+
+## Google Sheet (optional)
+
+In `js/config.js` set `DATA_SOURCE.type` to `'sheet-csv'` and paste the sheet's
+**File → Share → Publish to web → CSV** link into `sheetCsvUrl`. The sheet updates these columns for each
+stop: `id` (must match `trip.json`), `status`, `title`, `start`, `end`, `nights`, `costCad`. Empty cells
+are ignored. The published sheet is **not** locked, so leave out anything private.
+
+## Testing on your computer
+
+```bash
+python3 -m http.server 8742
+```
+
+Then open <http://localhost:8742>.

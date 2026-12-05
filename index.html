@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Southeast Asia 2027</title>
+  <meta name="description" content="A private trip map.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#07111f">
+  <!-- Home-screen app settings (iPhone + Android) -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SE Asia 2027">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Sora:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="locked">
+  <div id="map" role="application" aria-label="Trip route map"></div>
+
+  <!-- Title chip (top left) -->
+  <header class="title-chip">
+    <h1 id="title-main">Southeast Asia 2027</h1>
+    <p id="title-sub">Loading…</p>
+  </header>
+
+  <!-- Map buttons (top right) -->
+  <nav class="controls" aria-label="Map controls">
+    <button id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="fit-asia" class="text">Asia</button>
+    <button id="fit-trip" class="text">Trip</button>
+    <button id="play-btn" class="play" aria-label="Play route"><svg viewBox="0 0 24 24"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-stop" d="M7 7h10v10H7z"/></svg></button>
+    <button id="layers-btn" aria-label="Map style and offline"><svg viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg></button>
+  </nav>
+
+  <div id="layers-pop" class="layers-pop" hidden>
+    <p class="pop-title">Map style</p>
+    <div class="seg">
+      <button data-basemap="dark">Dark</button>
+      <button data-basemap="light">Street</button>
+      <button data-basemap="satellite">Satellite</button>
+    </div>
+    <p class="pop-title">Offline</p>
+    <button id="save-offline" class="wide-btn">Save maps for offline</button>
+    <p id="save-status" class="pop-note"></p>
+    <p class="pop-title">Show</p>
+    <label class="toggle"><input type="checkbox" id="dot-toggle" checked> Moving vehicle on the route</label>
+    <label class="toggle"><input type="checkbox" id="money-toggle" checked> Budget on the main screen</label>
+    <p class="pop-note muted">On iPhone: add to Home Screen first, then save from the home-screen app (it has its own storage).</p>
+    <button id="forget-btn" class="link-btn">Lock this phone (forget the passphrase)</button>
+  </div>
+
+  <!-- Legend (bottom left) -->
+  <aside class="legend" aria-label="Legend">
+    <div><i class="lg-flight"></i>Flight</div>
+    <div><i class="lg-ground"></i>Bus · ferry · train</div>
+    <div><i class="lg-pin booked"></i>Booked</div>
+    <div><i class="lg-pin planned"></i>Planned</div>
+  </aside>
+
+  <!-- Bottom dock: "Where are we on…" date slider + budget strip -->
+  <section id="dock" class="dock" aria-label="Where are we on a date">
+    <div class="when-row">
+      <button id="where" class="where" aria-label="Open this stop">
+        <small id="where-date">Where are we on…</small>
+        <b id="where-title"></b>
+        <span id="where-sub"></span>
+      </button>
+      <button id="today-btn" class="today">Today</button>
+    </div>
+    <div class="slider-wrap">
+      <div id="day-track" class="day-track"></div>
+      <input id="day-slider" type="range" min="0" max="126" step="1" value="0" aria-label="Trip date">
+      <div id="day-ticks" class="day-ticks"></div>
+    </div>
+    <button id="budget" class="budget" aria-label="Budget: tap for details">
+      <span class="budget-bar"><i id="budget-plan" class="plan"></i><i id="budget-spent" class="spent"></i><i id="budget-goal" class="goal"></i></span>
+      <span id="budget-text" class="budget-text"></span>
+      <span id="budget-more" class="budget-more"></span>
+    </button>
+  </section>
+
+  <!-- "Play route" bar: shown instead of the dock while the tour plays -->
+  <section id="tour" class="tour" hidden aria-label="Play route">
+    <div class="tour-bar"><i id="tour-progress"></i></div>
+    <div class="tour-row">
+      <button id="tour-text" class="tour-text" aria-label="Open this place">
+        <small id="tour-kicker"></small>
+        <b id="tour-title"></b>
+        <span id="tour-sub"></span>
+      </button>
+      <button id="tour-close" class="tour-btn" aria-label="Stop the tour"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="tour-ctrls">
+      <button id="tour-prev" class="tour-btn" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button id="tour-pause" class="tour-btn main" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="i-pause" d="M9 6v12M15 6v12"/><path class="i-play" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+      <button id="tour-next" class="tour-btn" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </section>
+
+  <button id="hint" class="hint" hidden>Tap a city to see what’s booked and planned</button>
+
+  <!-- City card: bottom sheet on phones, side panel on desktop -->
+  <aside id="sheet" class="sheet" aria-hidden="true" aria-label="Stop details">
+    <div class="sheet-grip"><span></span></div>
+    <button class="sheet-close" aria-label="Close">×</button>
+    <div class="sheet-body"></div>
+  </aside>
+
+  <!-- Lock screen: the trip details are locked with a passphrase (see README "Privacy") -->
+  <form id="lock" class="lock" hidden autocomplete="on">
+    <div class="lock-card">
+      <svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+      <h2>This map is private</h2>
+      <p>Enter the passphrase to open it. This phone will remember it.</p>
+      <input type="text" name="username" value="trip-map" autocomplete="username" hidden>
+      <input id="lock-input" type="password" name="password" autocomplete="current-password"
+             autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Passphrase" aria-label="Passphrase" required>
+      <p id="lock-error" class="lock-error" role="alert"></p>
+      <button id="lock-btn" type="submit" class="wide-btn">Unlock</button>
+    </div>
+  </form>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
