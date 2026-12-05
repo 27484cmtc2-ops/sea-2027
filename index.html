@@ -60,14 +60,17 @@
 
   <!-- Legend (bottom left) -->
   <aside class="legend" aria-label="Legend">
+    <button id="legend-grip" class="legend-grip" aria-label="Hide the legend"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
     <div><i class="lg-flight"></i>Flight</div>
     <div><i class="lg-ground"></i>Bus · ferry · train</div>
     <div><i class="lg-pin booked"></i>Booked</div>
     <div><i class="lg-pin planned"></i>Planned</div>
   </aside>
+  <button id="legend-tab" class="edge-tab legend-tab" aria-label="Show the legend"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
 
   <!-- Bottom dock: "Where are we on…" date slider + budget strip -->
   <section id="dock" class="dock" aria-label="Where are we on a date">
+    <button id="dock-grip" class="dock-grip" aria-label="Hide the timeline (or swipe it down)"><span></span></button>
     <div class="when-row">
       <button id="where" class="where" aria-label="Open this stop">
         <small id="where-date">Where are we on…</small>
@@ -87,6 +90,8 @@
       <span id="budget-more" class="budget-more"></span>
     </button>
   </section>
+
+  <button id="dock-tab" class="edge-tab dock-tab" aria-label="Show the timeline"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
 
   <!-- "Play route" bar: shown instead of the dock while the tour plays -->
   <section id="tour" class="tour" hidden aria-label="Play route">

@@ -32,6 +32,7 @@ The trip details are locked with a passphrase, so this public repo and website s
 | `js/vehicles.js` | The little plane / bus / train / ferry / car icons on the route. |
 | `js/overview.js` | Trip overview (tap the title): countdown, still to book, visa days, all to-dos. |
 | `js/trip-stats.js` | Works out visa days, bookings, to-dos and the countdown. |
+| `js/panels.js` | Swipe the date panel / legend away and back. |
 | `js/tour.js` | "Play route": the ▶ button's guided tour, stop by stop. |
 | `js/timeline.js` | Date slider ("Where are we on…"), Today button, budget strip. |
 | `js/data-source.js` | Loads and unlocks the trip (plus Google Sheet overrides, optional). |
@@ -70,6 +71,9 @@ travel day (that leg lights up), and if the next stop starts the day after, it's
 **Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The moving
 vehicle and the budget strip can be switched off in the layers menu; the vehicle is off automatically if
 the phone has "Reduce Motion" turned on.
+
+**More map:** swipe the date panel down (or tap its little handle) and the legend left (or tap its ‹) to hide
+them. A small tab stays at the edge: tap it or swipe it back to bring the panel back. Each phone remembers.
 
 ## Trip overview, visa days and to-dos
 
