@@ -6,8 +6,10 @@ import { createMap, setBasemap, drawRoute, drawPins, selectPin, currentBasemap, 
 import { initTimeline } from './timeline.js';
 import { initTour } from './tour.js';
 import { forgetKey } from './crypto.js';
-import { initCard, openCard, closeCard, indexOfStop, parseDate } from './card.js';
+import { initCard, openCard, closeCard, indexOfStop } from './card.js';
 import { planTiles, saveTiles, cancelSave } from './offline-maps.js';
+import { initOverview, openOverview } from './overview.js';
+import { countdown, bookings } from './trip-stats.js';
 
 const $ = s => document.querySelector(s);
 const isWide = () => matchMedia('(min-width: 768px)').matches;
@@ -95,7 +97,11 @@ async function start() {
     onEnd: () => fitTrip(true)
   });
 
-  // ── Title chip ──
+  // ── Title chip: tap for the trip overview ──
+  initOverview(trip);
+  const chip = $('.title-chip');
+  chip.onclick = () => { hideHint(); openOverview(); };
+  chip.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chip.onclick(); } };
   renderTitle(trip);
   addEventListener('online', () => renderTitle(trip));
   addEventListener('offline', () => renderTitle(trip));
@@ -200,24 +206,14 @@ async function start() {
   window.tripApp = { map, trip, pins, openCard };
 }
 
-// "<trip title> · <travellers> · <start> – <end> · N days to go"
+// "<trip title>" / "<travellers> · N days to go · 3 of 12 booked ›"
 function renderTitle(trip) {
-  const t = trip.trip;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const start = parseDate(t.start), end = parseDate(t.end);
-  const day = 86400000;
-  let when;
-  if (today < start) {
-    const n = Math.round((start - today) / day);
-    when = n === 1 ? '1 day to go' : `${n} days to go`;
-  } else if (today <= end) {
-    const n = Math.round((today - start) / day) + 1, total = Math.round((end - start) / day) + 1;
-    when = `Day ${n} of ${total}`;
-  } else when = 'Welcome home';
-  const range = `${start.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`;
+  const t = trip.trip, c = countdown(trip), b = bookings(trip);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   $('#title-main').textContent = t.title;
   document.title = t.title;
-  $('#title-sub').innerHTML = `${t.travellers} · ${range} · <b>${when}</b>${navigator.onLine ? '' : ' · <span class="offline">offline</span>'}`;
+  const booked = b.booked < b.total ? ` · ${b.booked} of ${b.total} booked` : ' · all booked';
+  $('#title-sub').innerHTML = `${esc(t.travellers)} · <b>${c.text}</b>${booked}${navigator.onLine ? '' : ' · <span class="offline">offline</span>'} <span class="chip-more">›</span>`;
 }
 
 // The lock screen. Resolves with the typed passphrase; `message` shows after a wrong try.

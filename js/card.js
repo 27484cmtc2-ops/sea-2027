@@ -1,18 +1,22 @@
 // The city card: a bottom sheet on phones, a side panel on wider screens.
+import { visaStayFor, isDone, setDone } from './trip-stats.js';
 
 const sheet = document.getElementById('sheet');
 const body = sheet.querySelector('.sheet-body');
 let entries = [];      // [home, stop1, stop2, …] in travel order
 let current = -1;
+let custom = false;    // showing another panel (the trip overview) instead of a stop
+let trip = null;
 let onChange = () => {};
 
-export function initCard(trip, { onSelect }) {
+export function initCard(t, { onSelect }) {
+  trip = t;
   entries = [trip.home, ...trip.stops];
   onChange = onSelect;
   sheet.querySelector('.sheet-close').addEventListener('click', closeCard);
   document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && (current >= 0 || custom)) closeCard();
     if (current < 0) return;
-    if (e.key === 'Escape') closeCard();
     if (e.key === 'ArrowRight') step(1);
     if (e.key === 'ArrowLeft') step(-1);
   });
@@ -20,16 +24,31 @@ export function initCard(trip, { onSelect }) {
 }
 
 export const indexOfStop = id => entries.findIndex(e => e.id === id);
-export const isOpen = () => current >= 0;
+export const isOpen = () => current >= 0 || custom;
+export const isPanel = () => custom;
 
-export function openCard(i) {
-  current = (i + entries.length) % entries.length;
-  const e = entries[current];
-  body.innerHTML = e.id === 'home' ? homeHtml(e) : stopHtml(e);
+function show(html) {
+  body.innerHTML = html;
   body.scrollTop = 0;
   sheet.classList.add('open');
   sheet.setAttribute('aria-hidden', 'false');
   document.body.classList.add('card-open');
+}
+
+// Show other content in the same sheet (e.g. the trip overview). wire(body) adds its buttons.
+export function openPanel(html, wire) {
+  current = -1; custom = true;
+  show(html);
+  wire?.(body);
+  onChange(null);
+}
+
+export function openCard(i) {
+  custom = false;
+  current = (i + entries.length) % entries.length;
+  const e = entries[current];
+  show(e.id === 'home' ? homeHtml(e) : stopHtml(e));
+  if (e.id !== 'home') wireTodos(body);
 
   body.querySelector('[data-prev]').onclick = () => step(-1);
   body.querySelector('[data-next]').onclick = () => step(1);
@@ -38,8 +57,8 @@ export function openCard(i) {
 }
 
 export function closeCard() {
-  if (current < 0) return;
-  current = -1;
+  if (current < 0 && !custom) return;
+  current = -1; custom = false;
   sheet.classList.remove('open');
   sheet.setAttribute('aria-hidden', 'true');
   document.body.classList.remove('card-open');
@@ -49,9 +68,9 @@ export function closeCard() {
 const step = d => openCard(current + d);
 
 // ── Formatting helpers ──────────────────────────────────────
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const parseDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const fmt = (s, opts = { month: 'short', day: 'numeric' }) => parseDate(s).toLocaleDateString('en-CA', opts);
+export const fmt = (s, opts = { month: 'short', day: 'numeric' }) => parseDate(s).toLocaleDateString('en-CA', opts);
 const money = n => 'C$' + Number(n).toLocaleString('en-CA', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 const mapsUrl = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.mapsQuery || `${e.lat},${e.lng}`);
 const statusChip = s => `<span class="chip ${s}">${s === 'booked' ? 'Booked' : 'Planned'}</span>`;
@@ -101,7 +120,8 @@ function stopHtml(s) {
   ${section('Getting there', s.gettingThere)}
   ${section('Weather', s.weather)}
   ${section('Notes', s.notes)}
-  ${s.todo.length ? `<section class="todo"><h3>To do</h3><ul>${s.todo.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
+  ${visaHtml(s)}
+  ${s.todo.length ? `<section class="todo"><h3>To do</h3>${todoList(s.todo.map(t => ({ stop: s, text: t })))}</section>` : ''}
   ${nav()}`;
 }
 
@@ -127,6 +147,43 @@ function homeHtml(h) {
   ${section('Fare', h.fare)}
   <p class="cost-line">${money(h.costCad)} ${esc(h.costNote)}</p>
   ${nav()}`;
+}
+
+// ── To-dos with tick boxes (remembered on this phone) ──────
+export function todoList(items, { showStop = false } = {}) {
+  return `<ul class="checks">${items.map(({ stop, text }) => `
+    <li><label class="check${isDone(stop, text) ? ' done' : ''}">
+      <input type="checkbox" data-stop="${esc(stop.id)}" data-text="${esc(text)}"${isDone(stop, text) ? ' checked' : ''}>
+      <span>${esc(text)}${showStop ? `<small>${stop.flag || ''} ${esc(stop.city)}</small>` : ''}</span>
+    </label></li>`).join('')}</ul>`;
+}
+export function wireTodos(root, after) {
+  root.querySelectorAll('.checks input').forEach(box => (box.onchange = () => {
+    const stop = trip.stops.find(s => s.id === box.dataset.stop);
+    setDone(stop, box.dataset.text, box.checked);
+    box.closest('.check').classList.toggle('done', box.checked);
+    after?.();
+  }));
+}
+
+// ── Visa days for the country this stop is in ─────────────
+export const fmtDay = d => d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+export function visaRow(v) {
+  if (!v.limit) return `<p class="muted">No visa limit set for ${esc(v.country)} (add it to "visas" in trip.json).</p>`;
+  const pct = Math.min(100, (v.days / v.limit) * 100);
+  const say = v.level === 'over' ? `${-v.spare} day${v.spare === -1 ? '' : 's'} over the limit!`
+    : v.level === 'tight' ? `only ${v.spare} spare day${v.spare === 1 ? '' : 's'}`
+    : `${v.spare} spare days`;
+  return `<div class="visa ${v.level}">
+    <div class="visa-top"><b>${v.flag || ''} ${esc(v.country)}</b><span>${v.days} of ${v.limit} days</span></div>
+    <div class="visa-bar"><i style="width:${pct}%"></i></div>
+    <p class="visa-sub">${fmt(v.start)} – ${fmt(v.end)} · leave by ${fmtDay(v.leaveBy)} · ${say}${v.todayDay ? ` · <b>today is day ${v.todayDay}</b>` : ''}</p>
+    ${v.how ? `<p class="visa-how">${esc(v.how)}</p>` : ''}
+  </div>`;
+}
+function visaHtml(s) {
+  const v = visaStayFor(trip, s);
+  return v ? `<section><h3>Visa days</h3>${visaRow(v)}</section>` : '';
 }
 
 // Drag the sheet's handle down to close it (phones).
