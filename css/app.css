@@ -180,9 +180,60 @@ html[data-basemap="light"] path.route-ground { stroke: #0e8a82; stroke-width: 3p
 .sheet-body ul { margin: 0 0 8px; padding-left: 18px; }
 .sheet-body li { margin-bottom: 4px; }
 .sheet-body li::marker { color: var(--mango); }
-.todo ul { list-style: none; padding-left: 0; }
-.todo li { position: relative; padding-left: 26px; }
-.todo li::before { content: ''; position: absolute; left: 0; top: 2px; width: 15px; height: 15px; border: 1.5px solid var(--mango); border-radius: 4px; }
+/* To-dos with tick boxes */
+.sheet-body ul.checks { list-style: none; padding-left: 0; }
+.checks li { margin: 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; padding: 6px 0; cursor: pointer; }
+.check input {
+  appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0;
+  border: 2px solid var(--mango); border-radius: 6px; display: grid; place-items: center; cursor: pointer;
+}
+.check input:checked { background: var(--mango); }
+.check input:checked::after { content: ''; width: 6px; height: 11px; border: solid #1c0e04; border-width: 0 2.5px 2.5px 0; transform: translate(0, -1px) rotate(45deg); }
+.check span { padding-top: 1px; }
+.check small { display: block; color: var(--muted); font-size: 12px; }
+.check.done span { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(147,164,189,.6); }
+.ov-done summary { color: var(--muted); font-size: 13px; padding: 6px 0 8px; cursor: pointer; }
+
+/* Visa days */
+.visa { padding: 8px 0 6px; }
+.visa + .visa { border-top: 1px dashed rgba(34,56,90,.8); }
+.visa-top { display: flex; justify-content: space-between; gap: 8px; }
+.visa-top span { font: 600 13px Sora, sans-serif; color: var(--teal); }
+.visa.tight .visa-top span { color: var(--mango); }
+.visa.over .visa-top span { color: #ff5d5d; }
+.visa-bar { height: 6px; border-radius: 3px; background: var(--panel-2); margin: 6px 0 5px; overflow: hidden; }
+.visa-bar i { display: block; height: 100%; border-radius: 3px; background: var(--teal); }
+.visa.tight .visa-bar i { background: var(--mango); }
+.visa.over .visa-bar i { background: #ff5d5d; }
+.sheet-body .visa-sub { font-size: 13px; color: var(--muted); margin: 0 0 2px; }
+.visa-sub b { color: var(--text); }
+.sheet-body .visa-how { font-size: 13px; margin: 0; }
+.sheet-body .visa-alert { background: rgba(255,138,61,.12); border: 1px solid rgba(255,138,61,.5); color: var(--mango); border-radius: 10px; padding: 7px 10px; font-size: 13.5px; font-weight: 600; }
+.sheet-body .small { font-size: 12.5px; }
+.muted { color: var(--muted); }
+
+/* Trip overview */
+.title-chip { cursor: pointer; }
+.title-chip:focus-visible { outline: 2px solid var(--mango); outline-offset: 2px; }
+.title-chip .chip-more { color: var(--mango); font-weight: 700; }
+.ov-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 4px; }
+.ov-stat { background: var(--panel-2); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.ov-stat b { display: block; font: 700 24px/1.1 Sora, sans-serif; color: var(--mango); }
+.ov-stat b i { font-style: normal; font-size: 15px; color: var(--muted); font-weight: 600; }
+.ov-stat small { font-size: 12px; color: var(--muted); }
+.ov-bar { height: 8px; border-radius: 4px; background: var(--panel-2); margin: 4px 0 8px; overflow: hidden; }
+.ov-bar i { display: block; height: 100%; background: var(--mango); border-radius: 4px; }
+.sheet-body ul.ov-list { list-style: none; padding: 0; }
+.ov-list li { margin: 0; }
+.ov-list button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 4px; border: 0; border-bottom: 1px solid rgba(34,56,90,.5); background: none; text-align: left; }
+.ov-list li:last-child button { border-bottom: 0; }
+.ov-num { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--mango); color: var(--mango); display: grid; place-items: center; font: 700 12.5px Sora, sans-serif; }
+.ov-main { flex: 1; min-width: 0; }
+.ov-main b { display: block; font-weight: 600; }
+.ov-main small { color: var(--muted); font-size: 12.5px; }
+.ov-go { color: var(--muted); font-size: 22px; }
+.ov-end { height: 18px; }
 .flight-when { font: 600 17px Sora, sans-serif; margin-bottom: 2px !important; }
 .cost-line { color: var(--muted); font-size: 13.5px; }
 
