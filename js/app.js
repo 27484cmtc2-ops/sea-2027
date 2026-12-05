@@ -1,0 +1,245 @@
+// App start-up: load the trip, draw the map, wire up the buttons.
+/* global L */
+import { loadTrip } from './data-source.js';
+import { BASEMAPS, ASIA_BOUNDS, CARTO_KEY, DEFAULT_BASEMAP } from './config.js';
+import { createMap, setBasemap, drawRoute, drawPins, selectPin, currentBasemap, highlightLeg, markHere, startRouteDot } from './map.js';
+import { initTimeline } from './timeline.js';
+import { initTour } from './tour.js';
+import { forgetKey } from './crypto.js';
+import { initCard, openCard, closeCard, indexOfStop, parseDate } from './card.js';
+import { planTiles, saveTiles, cancelSave } from './offline-maps.js';
+
+const $ = s => document.querySelector(s);
+const isWide = () => matchMedia('(min-width: 768px)').matches;
+
+async function start() {
+  let trip;
+  try { trip = await loadTrip(askPassphrase); }
+  catch (err) { document.body.classList.remove('locked'); $('#title-sub').textContent = 'Couldn’t load the trip data. ' + err.message; throw err; }
+  $('#lock').hidden = true;
+  document.body.classList.remove('locked');
+
+  const map = createMap('map');
+  // Start with the style picked in the layers menu on this phone, else the default from config.js.
+  let saved = DEFAULT_BASEMAP;
+  try { saved = localStorage.getItem('map-style') || DEFAULT_BASEMAP; } catch {}
+  setBasemap(map, BASEMAPS[saved] ? saved : DEFAULT_BASEMAP);
+
+  const { allPoints, legLines } = drawRoute(map, trip);
+  const tripBounds = L.latLngBounds(allPoints);
+  const { pins } = drawPins(map, trip, pin => {
+    hideHint();
+    openCard(indexOfStop(pin.stops[0].id));
+  });
+
+  // First view: the whole trip, centred on the Pacific.
+  fitTrip(false);
+
+  initCard(trip, {
+    onSelect(entry) {
+      const pin = entry && pins.find(p => p.stops.some(s => s.id === entry.id));
+      selectPin(pins, pin?.key ?? null);
+      if (pin) keepVisible(pin.marker.getLatLng());
+    }
+  });
+  map.on('click', closeCard);
+
+  // ── "Where are we on…" slider + budget strip ──
+  const pinFor = stop => pins.find(p => p.stops.some(s => s.id === stop.id));
+  initTimeline(trip, {
+    onWhere(w, quiet) {
+      markHere(pins, pinFor(w.stop)?.key ?? null);
+      highlightLeg(map, legLines, w.type === 'travel' && !quiet ? w.leg?.n : null);
+    },
+    onSettle(w) { const p = pinFor(w.stop); if (p) keepVisible(p.marker.getLatLng()); },
+    onOpen(stop) { hideHint(); openCard(indexOfStop(stop.id)); }
+  });
+  // Keep the legend and hint sitting just above the dock, whatever its height.
+  const dock = $('#dock');
+  new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 'px')).observe(dock);
+
+  // ── Moving dot (off for people who prefer reduced motion) ──
+  const routeDot = startRouteDot(map, legLines);
+  const dotToggle = $('#dot-toggle');
+  let dotOn = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try { if (localStorage.getItem('route-dot') === 'off') dotOn = false; } catch {}
+  dotToggle.checked = dotOn;
+  if (dotOn) routeDot.start(); else routeDot.stop();
+  dotToggle.onchange = () => {
+    dotToggle.checked ? routeDot.start() : routeDot.stop();
+    try { localStorage.setItem('route-dot', dotToggle.checked ? 'on' : 'off'); } catch {}
+  };
+
+  // ── Budget strip on/off (e.g. to hide the money when showing the map to people) ──
+  const moneyToggle = $('#money-toggle');
+  try { moneyToggle.checked = localStorage.getItem('show-money') !== 'off'; } catch {}
+  const applyMoney = () => document.body.classList.toggle('hide-money', !moneyToggle.checked);
+  applyMoney();
+  moneyToggle.onchange = () => {
+    applyMoney();
+    try { localStorage.setItem('show-money', moneyToggle.checked ? 'on' : 'off'); } catch {}
+  };
+
+  // ── Play route (the ▶ button) ──
+  initTour({
+    map, trip, legLines, routeDot, closeCard, openCard, indexOfStop,
+    view: padding,
+    pinLatLng: entry => pinFor(entry).marker.getLatLng(),
+    selectPin: entry => selectPin(pins, entry ? pinFor(entry)?.key ?? null : null),
+    highlightLeg: n => highlightLeg(map, legLines, n),
+    // Where to centre the map so `latlng` sits in the middle of the uncovered part of the screen.
+    centerFor(latlng, z) {
+      const { paddingTopLeft: [l, t], paddingBottomRight: [r, b] } = padding();
+      return map.unproject(map.project(latlng, z).add([(r - l) / 2, (b - t) / 2]), z);
+    },
+    onEnd: () => fitTrip(true)
+  });
+
+  // ── Title chip ──
+  renderTitle(trip);
+  addEventListener('online', () => renderTitle(trip));
+  addEventListener('offline', () => renderTitle(trip));
+
+  // ── Buttons ──
+  $('#zoom-in').onclick = () => map.zoomIn();
+  $('#zoom-out').onclick = () => map.zoomOut();
+  $('#fit-asia').onclick = () => map.flyToBounds(ASIA_BOUNDS, { ...padding(), duration: 0.9 });
+  $('#fit-trip').onclick = () => fitTrip(true);
+
+  function fitTrip(animate) {
+    const opts = { ...padding(), animate };
+    animate ? map.flyToBounds(tripBounds, { ...opts, duration: 0.9 }) : map.fitBounds(tripBounds, opts);
+  }
+
+  // How much of the bottom of the screen is covered (card on phones, else the date dock).
+  function bottomCover() {
+    const open = document.body.classList.contains('card-open');
+    if (open && !isWide()) return $('#sheet').offsetHeight;
+    if (document.body.classList.contains('touring')) return $('#tour').offsetHeight + 30;
+    return isWide() ? 0 : $('#dock').offsetHeight + 30;
+  }
+
+  // Leave room for the title chip, buttons, the dock and (if open) the card.
+  function padding() {
+    const open = document.body.classList.contains('card-open');
+    const panelW = open && isWide() ? $('#sheet').offsetWidth : 0;
+    // Extra room on the right for the home label and the buttons.
+    return { paddingTopLeft: [24, isWide() ? 90 : 110], paddingBottomRight: [70 + panelW + (isWide() ? 70 : 0), 30 + bottomCover()] };
+  }
+
+  // If a pin is hidden behind the card/dock, slide the map so it's in view.
+  function keepVisible(latlng) {
+    requestAnimationFrame(() => {
+      const size = map.getSize();
+      const open = document.body.classList.contains('card-open');
+      const visible = isWide()
+        ? { x0: 0, x1: size.x - (open ? $('#sheet').offsetWidth : 0), y0: 90, y1: size.y - (open ? 0 : $('#dock').offsetHeight + 30) }
+        : { x0: 0, x1: size.x, y0: 100, y1: size.y - bottomCover() };
+      const pt = map.latLngToContainerPoint(latlng);
+      const m = 40;
+      if (pt.x > visible.x0 + m && pt.x < visible.x1 - m && pt.y > visible.y0 + m && pt.y < visible.y1 - m) return;
+      const target = L.point((visible.x0 + visible.x1) / 2, (visible.y0 + visible.y1) / 2);
+      map.panBy(pt.subtract(target), { animate: true, duration: 0.5 });
+    });
+  }
+
+  // ── Layers menu (basemap + offline) ──
+  const pop = $('#layers-pop');
+  $('#layers-btn').onclick = e => { e.stopPropagation(); pop.hidden = !pop.hidden; refreshLayerButtons(); };
+  document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
+  pop.querySelectorAll('[data-basemap]').forEach(b => (b.onclick = () => {
+    setBasemap(map, b.dataset.basemap);
+    try { localStorage.setItem('map-style', b.dataset.basemap); } catch {} // remember this choice
+    refreshLayerButtons();
+  }));
+
+  function refreshLayerButtons() {
+    pop.querySelectorAll('[data-basemap]').forEach(b => b.classList.toggle('on', b.dataset.basemap === currentBasemap));
+    const cfg = BASEMAPS[currentBasemap];
+    const btn = $('#save-offline');
+    if (saving) return;
+    btn.disabled = !cfg.offline;
+    const n = cfg.offline ? planTiles(currentBasemap, trip.stops).length : 0;
+    let when = null; try { when = localStorage.getItem('offline-' + currentBasemap); } catch {}
+    $('#save-status').textContent = !cfg.offline
+      ? (currentBasemap === 'satellite' || CARTO_KEY
+          ? 'Satellite can’t be pre-saved (Esri’s terms). Switch to Dark or Street. Areas you’ve viewed still work offline.'
+          : 'Needs a free CARTO key in js/config.js (see README). Areas you’ve viewed still work offline.')
+      : when ? `${cfg.label} map saved ${new Date(when).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}. Tap again to top up.`
+             : `${cfg.label} map: about ${n.toLocaleString()} tiles (~${Math.round(n * 0.025)} MB). Use Wi-Fi.`;
+    btn.textContent = 'Save maps for offline';
+  }
+
+  let saving = false;
+  $('#save-offline').onclick = async () => {
+    const btn = $('#save-offline');
+    if (saving) { cancelSave(); return; }
+    saving = true;
+    btn.textContent = 'Cancel';
+    const urls = planTiles(currentBasemap, trip.stops);
+    const res = await saveTiles(urls, (done, total) => {
+      $('#save-status').textContent = `Saving ${BASEMAPS[currentBasemap].label} map… ${done.toLocaleString()} / ${total.toLocaleString()}`;
+    });
+    saving = false;
+    if (!res.cancelled && res.failed < 20) { try { localStorage.setItem('offline-' + currentBasemap, new Date().toISOString()); } catch {} }
+    refreshLayerButtons();
+    if (res.cancelled) $('#save-status').textContent = 'Stopped. Tap again to finish (already-saved tiles are kept).';
+    else if (res.failed) $('#save-status').textContent += ` (${res.failed} tiles failed — try again later)`;
+  };
+
+  // ── Lock this phone again (it will ask for the passphrase next time) ──
+  $('#forget-btn').onclick = () => { forgetKey(); location.reload(); };
+
+  // ── First-time hint ──
+  let seen = false; try { seen = localStorage.getItem('hint-seen'); } catch {}
+  if (!seen) $('#hint').hidden = false;
+  $('#hint').onclick = hideHint;
+  function hideHint() { $('#hint').hidden = true; try { localStorage.setItem('hint-seen', '1'); } catch {} }
+
+  // Handy for testing in the browser console.
+  window.tripApp = { map, trip, pins, openCard };
+}
+
+// "Southeast Asia 2027 · (travellers) · Feb 1 – Jun 7 · 58 days to go"
+function renderTitle(trip) {
+  const t = trip.trip;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const start = parseDate(t.start), end = parseDate(t.end);
+  const day = 86400000;
+  let when;
+  if (today < start) {
+    const n = Math.round((start - today) / day);
+    when = n === 1 ? '1 day to go' : `${n} days to go`;
+  } else if (today <= end) {
+    const n = Math.round((today - start) / day) + 1, total = Math.round((end - start) / day) + 1;
+    when = `Day ${n} of ${total}`;
+  } else when = 'Welcome home';
+  const range = `${start.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`;
+  $('#title-main').textContent = t.title;
+  $('#title-sub').innerHTML = `${t.travellers} · ${range} · <b>${when}</b>${navigator.onLine ? '' : ' · <span class="offline">offline</span>'}`;
+}
+
+// The lock screen. Resolves with the typed passphrase; `message` shows after a wrong try.
+function askPassphrase(message) {
+  document.body.classList.add('locked');
+  $('#title-sub').textContent = 'Locked';
+  const form = $('#lock'), input = $('#lock-input'), btn = $('#lock-btn');
+  form.hidden = false;
+  $('#lock-error').textContent = message;
+  btn.disabled = false; btn.textContent = 'Unlock';
+  if (message) input.select(); else input.focus();
+  return new Promise(resolve => {
+    form.onsubmit = e => {
+      e.preventDefault();
+      btn.disabled = true; btn.textContent = 'Unlocking…';
+      resolve(input.value);
+    };
+  });
+}
+
+start();
+
+// Offline support (see sw.js). Only on http(s), not when opening the file directly.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker failed', err));
+}
