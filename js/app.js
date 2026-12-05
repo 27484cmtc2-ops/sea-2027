@@ -200,7 +200,7 @@ async function start() {
   window.tripApp = { map, trip, pins, openCard };
 }
 
-// "Southeast Asia 2027 · (travellers) · Feb 1 – Jun 7 · 58 days to go"
+// "<trip title> · <travellers> · <start> – <end> · N days to go"
 function renderTitle(trip) {
   const t = trip.trip;
   const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -216,6 +216,7 @@ function renderTitle(trip) {
   } else when = 'Welcome home';
   const range = `${start.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })} – ${end.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}`;
   $('#title-main').textContent = t.title;
+  document.title = t.title;
   $('#title-sub').innerHTML = `${t.travellers} · ${range} · <b>${when}</b>${navigator.onLine ? '' : ' · <span class="offline">offline</span>'}`;
 }
 

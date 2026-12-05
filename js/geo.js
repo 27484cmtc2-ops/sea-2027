@@ -1,7 +1,7 @@
 // Geometry helpers: the Pacific-centred trick and curved flight lines.
 
 // Pacific-centred map: anything in the Americas (west of -30°) is shifted +360°,
-// so a home in BC (-124.89) becomes 235.11 and sits to the RIGHT of Asia. Flights between
+// so a home in western North America (e.g. -120) becomes 240 and sits to the RIGHT of Asia. Flights between
 // them then cross the Pacific instead of wrapping around Europe.
 export const toPacific = lng => (lng < -30 ? lng + 360 : lng);
 export const latLng = p => [p.lat, toPacific(p.lng)];

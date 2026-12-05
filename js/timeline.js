@@ -10,7 +10,7 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 // Works out where we are on date `d`:
 //   { type: 'home' | 'stay' | 'travel', stop, leg, title, sub }
 // A travel day is the day we leave a place. If the next place starts the day after
-// (night bus, long flight) it's an overnight travel day, e.g. "Night bus to Hoi An".
+// (night bus, long flight) it's an overnight travel day, e.g. "Night bus to …".
 export function whereOn(trip, d) {
   const { home, stops, legs } = trip;
   const start = parseDate(trip.trip.start), end = parseDate(trip.trip.end);

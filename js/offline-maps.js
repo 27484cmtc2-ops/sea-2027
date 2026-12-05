@@ -1,4 +1,4 @@
-// "Save maps for offline": politely pre-downloads map tiles for Southeast Asia into the
+// "Save maps for offline": politely pre-downloads map tiles for the trip region into the
 // browser's storage, so the map still works with no data.
 //
 // What it saves (for the basemap you're looking at — Dark or Street):

@@ -84,7 +84,7 @@ export function setBasemap(map, key) {
 
 // ── Route ────────────────────────────────────────────────────
 // Each leg is made of one or more segments (more when it has named 'via' points), and each segment
-// has its own vehicle: e.g. Siem Reap → Sihanoukville by bus, then → Koh Rong Sanloem by ferry.
+// has its own vehicle: e.g. a bus to a port town, then a ferry to an island.
 // Ground legs can also have a 'road': [lat, lng] points the line follows so a bus stays on land.
 // For a leg with 'via' points, 'road' has one list per segment ([] for a ferry crossing).
 // Returns every point drawn (so "Trip" can zoom to fit the whole thing) and the legs.
@@ -140,7 +140,7 @@ export function drawRoute(map, trip) {
       vehicleMarkers.push({ marker, seg, leg });
     }
 
-    // Small dots for in-between points (Sihanoukville, KL airport).
+    // Small dots for in-between points (a port, a connecting airport).
     (leg.via || []).forEach(v => {
       L.circleMarker(latLng(v), { radius: 3, color, weight: 1.5, fillColor: '#0b1a2e', fillOpacity: 1 })
         .bindTooltip(v.name, { direction: 'top', className: 'route-tip' }).addTo(group);
@@ -269,7 +269,7 @@ export function startRouteDot(map, legLines) {
 }
 
 // ── Pins ─────────────────────────────────────────────────────
-// One pin per place. Bangkok has two visits (stops 1 and 3), so it gets one pin labelled "1·3".
+// One pin per place. A city visited twice (e.g. stops 1 and 3) gets one pin labelled "1·3".
 export function drawPins(map, trip, onTap) {
   const groups = new Map();
   trip.stops.forEach(s => {

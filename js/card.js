@@ -76,7 +76,7 @@ function nav() {
 }
 
 function stopHtml(s) {
-  // Bangkok (visited twice): little tabs to jump between the two visits.
+  // A city visited twice: little tabs to jump between the two visits.
   const visits = entries.filter(e => e.pin && e.pin === s.pin);
   const tabs = visits.length > 1 ? `<div class="visit-tabs">${visits.map(v =>
     `<button data-goto="${v.id}" class="${v.id === s.id ? 'on' : ''}">Visit ${v.order} · ${fmt(v.start)}–${fmt(v.end)}</button>`).join('')}</div>` : '';
