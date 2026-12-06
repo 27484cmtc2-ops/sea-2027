@@ -9,7 +9,7 @@ const TOUR_ZOOM = 7.5;       // one zoom for every city, and the closest a leg g
 const FLY_SECONDS = 0.9;     // camera move between views
 const LEG_SECONDS = 1.8;     // the vehicle travelling a leg
 const PACIFIC_SECONDS = 2.6; // the two long-haul flights
-const STOP_SECONDS = 1.6;    // pause on each city
+const STOP_SECONDS = 1;      // pause on each city
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
