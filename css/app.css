@@ -483,3 +483,37 @@ body.card-open .edge-tab, body.touring .edge-tab, body.locked .edge-tab { opacit
   .dock-tab { left: calc(26px + var(--safe-l)); transform: none; bottom: 30px; }
   body.card-open.dock-hidden .dock-tab, body.card-open.legend-hidden .legend-tab { opacity: 1; pointer-events: auto; }
 }
+
+/* ── Country colours, grouped pins, short budget line ────── */
+/* Each pin, bubble and slider segment gets --c = its country's colour (js/countries.js). */
+.pin.booked { background: var(--c, var(--mango)); border-color: var(--c, var(--mango)); }
+.pin.planned { color: var(--c, var(--mango)); border-color: var(--c, var(--mango)); }
+.pin { box-shadow: 0 0 0 3px rgba(7,17,31,.55), 0 0 14px color-mix(in srgb, var(--c, var(--mango)) 45%, transparent); }
+.pin-marker.here .pin::after { border-color: var(--c, var(--mango)); }
+.pin-marker.selected .pin { background: #fff; color: #0b1a2e; border-color: #fff; }
+
+/* Bubble = several pins joined when zoomed out: flag(s) + stop numbers. */
+.pin.bubble { width: max-content; white-space: nowrap; height: 28px; border-radius: 14px; padding: 0 8px 0 6px; gap: 4px; display: flex; align-items: center; font-size: 11.5px; }
+.pin.bubble .pin-flags { display: inline-flex; gap: 1px; font-size: 13px; line-height: 1; }
+.pin.bubble.multi {
+  color: #fff; border: 2.5px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--ring) border-box;
+  box-shadow: 0 0 0 3px rgba(7,17,31,.55), 0 0 14px rgba(255,255,255,.25);
+}
+.pin-marker.here .pin.multi::after { border-color: #fff; }
+.pin.bubble .pin-num { white-space: nowrap; }
+
+/* Legend: a coloured dot + flag per country. */
+.lg-countries { display: flex !important; gap: 8px !important; flex-wrap: wrap; padding-top: 3px; margin-top: 2px; border-top: 1px solid rgba(120,150,190,.18); font-size: 12px; }
+.lg-countries span { display: inline-flex; align-items: center; gap: 3px; }
+.lg-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 5px var(--c); }
+
+/* Date slider: segments in country colours. */
+.day-track .seg.booked { background: var(--c, var(--mango)); box-shadow: none; }
+.day-track .seg.planned { background: color-mix(in srgb, var(--c, var(--mango)) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, var(--mango)) 75%, transparent); }
+
+/* Budget: one line, no wrapping; tap for details. */
+.budget-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.budget-caret { display: inline-block; margin-left: 4px; color: var(--muted); transition: transform .2s; }
+.budget.open .budget-caret { transform: rotate(90deg); }
+.budget-more b { color: var(--text); }
