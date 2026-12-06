@@ -8,7 +8,7 @@
 //    (up to MAX_RUNTIME_TILES, oldest dropped first — like a normal browser cache).
 //    "Save maps for offline" fills a separate, permanent store (CARTO only).
 
-const VERSION = 'v16'; // bump this after changing app files to force phones to refresh
+const VERSION = 'v17'; // bump this after changing app files to force phones to refresh
 const SHELL = 'shell-' + VERSION;
 const FONTS = 'fonts';
 const TILES_RUNTIME = 'tiles-runtime';   // tiles you've viewed (trimmed)
@@ -19,7 +19,7 @@ const TILE_HOSTS = ['basemaps.cartocdn.com', 'server.arcgisonline.com', 'tile.op
 const SHELL_FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css',
-  'js/app.js', 'js/config.js', 'js/data-source.js', 'js/geo.js', 'js/map.js', 'js/card.js', 'js/offline-maps.js', 'js/timeline.js', 'js/vehicles.js', 'js/tour.js', 'js/crypto.js', 'js/trip-stats.js', 'js/overview.js', 'js/panels.js',
+  'js/app.js', 'js/config.js', 'js/data-source.js', 'js/geo.js', 'js/map.js', 'js/card.js', 'js/offline-maps.js', 'js/timeline.js', 'js/vehicles.js', 'js/tour.js', 'js/crypto.js', 'js/trip-stats.js', 'js/overview.js', 'js/panels.js', 'js/countries.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'data/trip.enc.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'

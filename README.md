@@ -33,6 +33,7 @@ The trip details are locked with a passphrase, so this public repo and website s
 | `js/overview.js` | Trip overview (tap the title): countdown, still to book, visa days, all to-dos. |
 | `js/trip-stats.js` | Works out visa days, bookings, to-dos and the countdown. |
 | `js/panels.js` | Swipe the date panel / legend away and back. |
+| `js/countries.js` | One colour per country for pins, slider and legend (palette in `config.js`). |
 | `js/tour.js` | "Play route": the ▶ button's guided tour, stop by stop. |
 | `js/timeline.js` | Date slider ("Where are we on…"), Today button, budget strip. |
 | `js/data-source.js` | Loads and unlocks the trip (plus Google Sheet overrides, optional). |
@@ -73,6 +74,11 @@ vehicle and the budget strip can be switched off in the layers menu; the vehicle
 the phone has "Reduce Motion" turned on.
 
 **More map:** swipe the date panel down (or tap its little handle) and the legend left (or tap its ‹) to hide
+
+**Country colours and grouped pins:** each country gets its own colour (pins, date slider, legend), handed out
+from `COUNTRY_PALETTE` in `js/config.js` in trip order. To choose them, add `"countryColors": { "<country>": "#hex" }`
+to the locked data. When zoomed out, pins that would overlap join into one bubble (flag + stop numbers);
+tap it to zoom in. The selected stop always stays on its own.
 them. A small tab stays at the edge: tap it or swipe it back to bring the panel back. Each phone remembers.
 
 ## Trip overview, visa days and to-dos
