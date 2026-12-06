@@ -69,9 +69,8 @@ After changing code (not data), bump `VERSION` at the top of `sw.js` so phones r
 
 "Where are we on…" at the bottom works out each day from the stop dates: the day you leave a place is a
 travel day (that leg lights up), and if the next stop starts the day after, it's an overnight travel day.
-**Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The moving
-vehicle and the budget strip can be switched off in the layers menu; the vehicle is off automatically if
-the phone has "Reduce Motion" turned on.
+**Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The budget
+strip can be switched off in the layers menu. The moving vehicle only travels the route while ▶ Play route runs.
 
 **More map:** swipe the date panel down (or tap its little handle) and the legend left (or tap its ‹) to hide
 
