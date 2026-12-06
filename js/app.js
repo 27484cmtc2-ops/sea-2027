@@ -11,6 +11,7 @@ import { planTiles, saveTiles, cancelSave } from './offline-maps.js';
 import { initOverview, openOverview } from './overview.js';
 import { initPanels } from './panels.js';
 import { countdown, bookings } from './trip-stats.js';
+import { initCountries, countries } from './countries.js';
 
 const $ = s => document.querySelector(s);
 const isWide = () => matchMedia('(min-width: 768px)').matches;
@@ -38,11 +39,16 @@ async function start() {
   try { saved = localStorage.getItem('map-style') || DEFAULT_BASEMAP; } catch {}
   setBasemap(map, BASEMAPS[saved] ? saved : DEFAULT_BASEMAP);
 
+  initCountries(trip);
+  renderCountryKey();
   const { allPoints, legLines } = drawRoute(map, trip);
   const tripBounds = L.latLngBounds(allPoints);
   const { pins } = drawPins(map, trip, pin => {
     hideHint();
     openCard(indexOfStop(pin.stops[0].id));
+  }, {
+    // Tap a bubble of joined pins: zoom in until they come apart.
+    onGroup: bounds => { hideHint(); map.flyToBounds(bounds, { ...padding(), maxZoom: 11, duration: 0.8 }); }
   });
 
   // First view: the whole trip, centred on the Pacific.
@@ -200,6 +206,12 @@ async function start() {
     if (res.cancelled) $('#save-status').textContent = 'Stopped. Tap again to finish (already-saved tiles are kept).';
     else if (res.failed) $('#save-status').textContent += ` (${res.failed} tiles failed — try again later)`;
   };
+
+  // Legend: one coloured flag per country (the pin colours).
+  function renderCountryKey() {
+    $('#lg-countries').innerHTML = countries()
+      .map(c => `<span title="${c.name}"><i class="lg-dot" style="--c:${c.color}"></i>${c.flag}</span>`).join('');
+  }
 
   // ── Lock this phone again (it will ask for the passphrase next time) ──
   $('#forget-btn').onclick = () => { forgetKey(); location.reload(); };

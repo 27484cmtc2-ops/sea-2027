@@ -73,3 +73,7 @@ export const COLORS = {
   flight: '#ff8a3d',
   ground: '#55d0c8'
 };
+
+// Country colours, in the order the trip reaches each country (see js/countries.js).
+// Bright enough to read on the dark, street and satellite maps.
+export const COUNTRY_PALETTE = ['#ff8a3d', '#ffd166', '#ff6b8b', '#b48cff', '#5ec8ff', '#7ee081'];

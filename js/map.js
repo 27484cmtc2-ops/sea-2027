@@ -3,6 +3,7 @@
 import { BASEMAPS, COLORS } from './config.js';
 import { latLng, greatCircle, bend, arc } from './geo.js';
 import { vehiclesFor, vehicleHtml } from './vehicles.js';
+import { countryColor } from './countries.js';
 
 export function createMap(el) {
   const map = L.map(el, {
@@ -269,8 +270,14 @@ export function startRouteDot(map, legLines) {
 }
 
 // ── Pins ─────────────────────────────────────────────────────
-// One pin per place. A city visited twice (e.g. stops 1 and 3) gets one pin labelled "1·3".
-export function drawPins(map, trip, onTap) {
+// One pin per place, in its country's colour. A city visited twice (e.g. stops 1 and 3) gets
+// one pin labelled "1·3". When zoomed out, pins that would sit on top of each other join into
+// one bubble (flag + stop numbers); tap it to zoom in. See `regroup` below.
+const PIN_GAP = 8;    // px of space wanted between pins of the same country
+let S = null;         // { map, pins, onTap, onGroup, layer, visible }
+let hereKey = null, lastSelected = null;
+
+export function drawPins(map, trip, onTap, { onGroup } = {}) {
   const groups = new Map();
   trip.stops.forEach(s => {
     if (!groups.has(s.pin)) groups.set(s.pin, []);
@@ -283,7 +290,7 @@ export function drawPins(map, trip, onTap) {
   const home = trip.home;
   pins.push(makePin(map, {
     key: 'home', stops: [home], latlng: latLng(home), label: home.city, always: true, order: 0,
-    status: home.status,
+    status: home.status, country: null,
     inner: '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M12 3 2.5 11h2.8v9h5.2v-5.5h3V20h5.2v-9h2.8z"/></svg>'
   }, onTap));
 
@@ -293,12 +300,14 @@ export function drawPins(map, trip, onTap) {
       key, stops, latlng: latLng(first), label: first.city,
       always: stops.some(s => s.alwaysLabel), order: first.order,
       status: stops.every(s => s.status === 'booked') ? 'booked' : 'planned',
+      country: first.country, flag: first.flag || '', color: countryColor(first.country),
       inner: `<span class="pin-num">${stops.map(s => s.order).join('·')}</span>`,
       wide: stops.length > 1
     }, onTap));
   }
 
-  const relabel = () => updateLabels(pins);
+  S = { map, pins, onTap, onGroup, layer: L.layerGroup().addTo(map), visible: pins };
+  const relabel = () => { regroup(); updateLabels(); };
   map.on('zoomend', relabel);
   map.whenReady(() => requestAnimationFrame(relabel));
   return { pins, relabel };
@@ -309,56 +318,153 @@ function makePin(map, p, onTap) {
     className: 'pin-marker',
     iconSize: [44, 44],     // 44px = comfortable touch target
     iconAnchor: [22, 22],
-    html: `<button class="pin ${p.status}${p.wide ? ' wide' : ''}" aria-label="${p.label}">${p.inner}</button>
+    html: `<button class="pin ${p.status}${p.wide ? ' wide' : ''}"${p.color ? ` style="--c:${p.color}"` : ''} aria-label="${p.label}">${p.inner}</button>
            <span class="pin-label">${p.label}</span>`
   });
-  const marker = L.marker(p.latlng, { icon, riseOnHover: true, keyboard: false, zIndexOffset: p.always ? 200 : 0 }).addTo(map);
+  // Not added to the map here: regroup() adds the pins that aren't inside a bubble.
+  const marker = L.marker(p.latlng, { icon, riseOnHover: true, keyboard: false, zIndexOffset: p.always ? 200 : 0 });
   marker.on('click', () => onTap(p));
   p.marker = marker;
   return p;
 }
 
-// Highlight the selected pin (white, a bit bigger).
-export function selectPin(pins, key) {
-  pins.forEach(p => {
-    const el = p.marker.getElement();
-    if (!el) return;
-    const on = p.key === key;
-    el.classList.toggle('selected', on);
-    p.marker.setZIndexOffset(on ? 1000 : (p.always ? 200 : 0));
-  });
-  updateLabels(pins, key);
+// Joins overlapping pins. First pins of the same country (→ "🇰🇭 4–7"), then anything still
+// overlapping, across countries (→ all their flags, ringed in their colours). Home and the
+// selected pin always stay on their own.
+function regroup() {
+  if (!S || !S.map._loaded) return; // wait until the map has a view
+  const { map, pins } = S;
+  const pt = p => map.latLngToLayerPoint(p.latlng);
+  const free = pins.filter(p => p.key !== 'home' && p.key !== lastSelected);
+
+  // Pass 1: same country.
+  let items = [];
+  for (const c of new Set(free.map(p => p.country))) {
+    const list = free.filter(p => p.country === c);
+    for (const comp of components(list.map(p => ({ members: [p], at: pt(p) })), PIN_GAP)) items.push(comp);
+  }
+  // Pass 2: whatever still overlaps (bubbles are wider than pins).
+  items = components(items, 6);
+
+  S.layer.clearLayers();
+  const visible = pins.filter(p => !free.includes(p));
+  for (const it of items) {
+    if (it.members.length === 1) { visible.push(it.members[0]); continue; }
+    visible.push(makeBubble(it.members));
+  }
+  for (const p of pins) {
+    const show = visible.includes(p);
+    if (show && !p.marker._map) map.addLayer(p.marker);
+    if (!show && p.marker._map) map.removeLayer(p.marker);
+  }
+  S.visible = visible;
+  applyState();
 }
 
-// Date slider: a pulsing ring on the pin where we'll be that day (null = none).
-let hereKey = null;
+// Groups items that would touch (closer than their two half-widths + `gap` px), and chains of
+// them, into one item. A pin is ~26 px wide, a bubble ~60.
+const half = it => (it.members.length > 1 ? 32 : 13);
+function components(items, gap) {
+  const out = [];
+  const left = [...items];
+  while (left.length) {
+    const group = [left.shift()];
+    for (let i = 0; i < group.length; i++) {
+      for (let j = left.length - 1; j >= 0; j--) {
+        if (group[i].at.distanceTo(left[j].at) < half(group[i]) + half(left[j]) + gap) group.push(left.splice(j, 1)[0]);
+      }
+    }
+    const members = group.flatMap(g => g.members);
+    const at = members.length === 1 ? group[0].at
+      : group.reduce((a, g) => a.add(g.at.multiplyBy(g.members.length)), L.point(0, 0)).divideBy(members.length);
+    out.push({ members, at });
+  }
+  return out;
+}
+
+function makeBubble(members) {
+  const { map } = S;
+  const stops = members.flatMap(p => p.stops).sort((a, b) => a.order - b.order);
+  const nums = stops.map(s => s.order);
+  const range = nums.length > 1 ? `${nums[0]}–${nums[nums.length - 1]}` : `${nums[0]}`;
+  const ctry = [...new Map([...members].sort((a, b) => a.order - b.order).map(p => [p.country, p])).values()];
+  const one = ctry.length === 1;
+  const lat = members.reduce((a, p) => a + p.latlng[0], 0) / members.length;
+  const lng = members.reduce((a, p) => a + p.latlng[1], 0) / members.length;
+  const status = members.every(p => p.status === 'booked') ? 'booked' : 'planned';
+  const label = one ? (members.length === 2 ? members.map(p => p.label).join(' · ') : ctry[0].country) : `${stops.length} stops`;
+  const ring = one ? '' : `--ring:conic-gradient(${ctry.map((p, i) => `${p.color} ${i / ctry.length * 360}deg ${(i + 1) / ctry.length * 360}deg`).join(',')});`;
+  const style = `--c:${one ? ctry[0].color : '#fff'};${ring}`;
+  const b = {
+    key: 'group:' + members.map(p => p.key).join('+'), members, latlng: [lat, lng], label,
+    always: members.some(p => p.always), order: Math.min(...members.map(p => p.order)), bubble: true
+  };
+  const icon = L.divIcon({
+    className: 'pin-marker',
+    iconSize: [44, 44], iconAnchor: [22, 22],
+    html: `<button class="pin wide bubble ${one ? status : 'multi'}" style="${style}" aria-label="${label}: stops ${range}. Tap to zoom in">` +
+          `<span class="pin-flags">${ctry.map(p => p.flag).join('')}</span><span class="pin-num">${range}</span></button>` +
+          `<span class="pin-label">${label}</span>`
+  });
+  // zIndexOffset 600: above the vehicle icons on the route.
+  b.marker = L.marker(b.latlng, { icon, keyboard: false, zIndexOffset: 600 }).addTo(S.layer);
+  // The bubble is wider than a pin: put its label just past its right edge.
+  const el = b.marker.getElement(), btn = el?.querySelector('.pin');
+  if (btn) el.querySelector('.pin-label').style.left = `calc(50% + ${Math.round(btn.offsetWidth / 2) + 6}px)`;
+  b.marker.on('click', () => {
+    const bounds = L.latLngBounds(members.map(p => p.latlng));
+    S.onGroup ? S.onGroup(bounds, members) : map.flyToBounds(bounds, { padding: [60, 60] });
+  });
+  return b;
+}
+
+// Re-applies the selected / "here" looks (pins lose them when they're re-added to the map).
+function applyState() {
+  for (const v of S.visible) {
+    const el = v.marker.getElement();
+    if (!el) continue;
+    const has = k => v.bubble ? v.members.some(p => p.key === k) : v.key === k;
+    el.classList.toggle('selected', !v.bubble && v.key === lastSelected);
+    el.classList.toggle('here', has(hereKey));
+    if (!v.bubble) v.marker.setZIndexOffset(v.key === lastSelected ? 1000 : (v.always ? 200 : 0));
+  }
+}
+
+// Highlight the selected pin (white, a bit bigger). It leaves any bubble it was in.
+export function selectPin(pins, key) {
+  lastSelected = key;
+  regroup();
+  updateLabels();
+}
+
+// Date slider: a pulsing ring on the pin (or bubble) where we'll be that day (null = none).
 export function markHere(pins, key) {
   hereKey = key;
-  pins.forEach(p => p.marker.getElement()?.classList.toggle('here', p.key === key));
-  updateLabels(pins);
+  if (S) applyState();
+  updateLabels();
 }
 
 // Hide labels that would overlap when zoomed out. Home and stops marked alwaysLabel
 // (and the selected stop) always win; the rest go in travel order.
-let lastSelected = null;
-function updateLabels(pins, selectedKey = lastSelected) {
-  lastSelected = selectedKey;
-  const items = pins.map(p => {
-    const el = p.marker.getElement();
-    return { p, label: el?.querySelector('.pin-label'), dot: el?.querySelector('.pin') };
+function updateLabels() {
+  if (!S) return;
+  const isHere = v => v.bubble ? v.members.some(p => p.key === hereKey) : v.key === hereKey;
+  const items = S.visible.map(v => {
+    const el = v.marker.getElement();
+    return { p: v, label: el?.querySelector('.pin-label'), dot: el?.querySelector('.pin') };
   }).filter(i => i.label);
 
   items.forEach(i => i.label.classList.remove('hidden'));
   items.forEach(i => { i.r = i.label.getBoundingClientRect(); i.d = i.dot.getBoundingClientRect(); });
 
-  const rank = i => (i.p.key === selectedKey ? -3 : i.p.key === hereKey ? -2 : i.p.always ? -1 : i.p.order);
+  const rank = i => (i.p.key === lastSelected ? -3 : isHere(i.p) ? -2 : i.p.always ? -1 : i.p.order);
   const placed = [];
   const hit = (a, b) => !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom);
 
   for (const i of [...items].sort((a, b) => rank(a) - rank(b))) {
-    const must = i.p.always || i.p.key === selectedKey || i.p.key === hereKey;
+    const must = i.p.always || i.p.key === lastSelected || isHere(i.p);
     const clash = placed.some(r => hit(i.r, r)) ||
-                  items.some(o => o !== i && rank(o) < rank(i) && hit(i.r, o.d));
+                  items.some(o => o !== i && hit(i.r, o.d));   // never cover another pin
     if (clash && !must) i.label.classList.add('hidden');
     else placed.push(i.r);
   }

@@ -1,5 +1,6 @@
 // "Where are we on…": the date slider, the Today button and the budget strip.
 import { parseDate } from './card.js';
+import { countryColor } from './countries.js';
 
 const DAY = 86400000;
 const $ = s => document.querySelector(s);
@@ -53,11 +54,11 @@ export function initTimeline(trip, { onWhere, onSettle, onOpen }) {
   slider.max = days - 1;
   const pct = d => ((d - start) / DAY) / (days - 1) * 100;
 
-  // Coloured track: one segment per stay (solid = booked, outline = planned) + month labels.
+  // Coloured track: one segment per stay in its country's colour (solid = booked, faint = planned) + month labels.
   const track = $('#day-track');
   track.innerHTML = trip.stops.map(s => {
     const l = pct(parseDate(s.start)), r = pct(parseDate(s.end));
-    return `<i class="seg ${s.status}" style="left:${l}%;width:${r - l}%" title="${s.city}"></i>`;
+    return `<i class="seg ${s.status}" style="left:${l}%;width:${r - l}%;--c:${countryColor(s.country)}" title="${s.city}"></i>`;
   }).join('');
   $('#day-ticks').innerHTML = [0, 1, 2, 3, 4].map(m => {
     const d = new Date(start.getFullYear(), start.getMonth() + m, 1);
@@ -101,10 +102,12 @@ function renderBudget(b) {
   $('#budget-spent').style.width = `${b.spentCad / scale * 100}%`;
   $('#budget-plan').style.width = `${b.plannedTotalCad / scale * 100}%`;
   $('#budget-goal').style.left = `${b.tripBudgetCad / scale * 100}%`;
+  // One short line (fits a phone); the rest shows when tapped.
   $('#budget-text').innerHTML =
-    `<b>${money(b.spentCad)}</b> spent · plan ${money(b.plannedTotalCad)} · goal ${money(b.tripBudgetCad)} ` +
-    `<em class="${over > 0 ? 'over' : 'under'}">${money(Math.abs(over))} ${over > 0 ? 'over' : 'under'}</em>`;
+    `<b>${money(b.spentCad)}</b> spent · <em class="${over > 0 ? 'over' : 'under'}">${money(Math.abs(over))} ${over > 0 ? 'over' : 'under'} goal</em>` +
+    `<span class="budget-caret" aria-hidden="true">›</span>`;
   $('#budget-more').innerHTML =
+    `Plan <b>${money(b.plannedTotalCad)}</b> · goal <b>${money(b.tripBudgetCad)}</b>.<br>` +
     `Goal: ${money(b.goalPerMonthCad)}/month for two, flights included → ${money(b.tripBudgetCad)} for ${b.tripDays} days. ` +
     `The plan averages <b>${money(planPerMonth)}/month</b>. ${Math.round(b.spentCad / b.tripBudgetCad * 100)}% of the budget is already paid${b.paidNote ? ` (${b.paidNote})` : ''}.`;
   $('#budget').onclick = () => $('#budget').classList.toggle('open');
