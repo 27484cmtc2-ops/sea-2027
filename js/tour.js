@@ -3,12 +3,13 @@
 /* global L */
 import { parseDate } from './card.js';
 
-// Tweak these to change the pace.
-const STOP_ZOOM = 10;        // how close to zoom in on each city (higher = closer)
-const LEG_MAX_ZOOM = 9;      // the most it zooms in while travelling
-const FLY_SECONDS = 1.8;     // camera move between views
-const LEG_SECONDS = 3;       // the vehicle travelling a leg (Pacific flights get a bit longer)
-const STOP_SECONDS = 3.5;    // pause on each city
+// Tweak these to change the pace. Every step of the same kind takes the same time.
+const TOUR_ZOOM = 7.5;       // one zoom for every city, and the closest a leg gets (higher = closer).
+                             // Legs that don't fit zoom out just enough (e.g. across the Pacific).
+const FLY_SECONDS = 0.9;     // camera move between views
+const LEG_SECONDS = 1.8;     // the vehicle travelling a leg
+const PACIFIC_SECONDS = 2.6; // the two long-haul flights
+const STOP_SECONDS = 1.6;    // pause on each city
 
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -42,17 +43,17 @@ export function initTour(app) {
   }
   function flyToStop(entry) {
     const latlng = app.pinLatLng(entry);
-    const z = STOP_ZOOM;
+    const z = TOUR_ZOOM;
     const center = app.centerFor(latlng, z);   // allows for the bar covering the bottom
     if (reduce) { map.setView(center, z, { animate: false }); return Promise.resolve(); }
-    const p = moved(FLY_SECONDS * 1000 + 800);
+    const p = moved(FLY_SECONDS * 1000 + 400);
     map.flyTo(center, z, { duration: FLY_SECONDS });
     return p;
   }
   function flyToLeg(legLine) {
-    const opts = { ...app.view(), maxZoom: LEG_MAX_ZOOM };
+    const opts = { ...app.view(), maxZoom: TOUR_ZOOM };
     if (reduce) { map.fitBounds(L.latLngBounds(legLine.line), { ...opts, animate: false }); return Promise.resolve(); }
-    const p = moved(FLY_SECONDS * 1000 + 800);
+    const p = moved(FLY_SECONDS * 1000 + 400);
     map.flyToBounds(L.latLngBounds(legLine.line), { ...opts, duration: FLY_SECONDS });
     return p;
   }
@@ -117,7 +118,7 @@ export function initTour(app) {
         app.highlightLeg(step.leg.n);
         await flyToLeg(legLine);
         if (!(await untilResumed(token))) return;
-        await app.routeDot.playLeg(step.leg.n, step.leg.pacific ? LEG_SECONDS + 1 : LEG_SECONDS);
+        await app.routeDot.playLeg(step.leg.n, step.leg.pacific ? PACIFIC_SECONDS : LEG_SECONDS);
         if (token !== run) return;
       } else {
         app.highlightLeg(null);
