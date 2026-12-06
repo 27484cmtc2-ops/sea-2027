@@ -74,17 +74,9 @@ async function start() {
     onOpen(stop) { hideHint(); openCard(indexOfStop(stop.id)); }
   });
 
-  // ── Moving dot (off for people who prefer reduced motion) ──
+  // ── Moving vehicle: only travels the route during Play route (▶) ──
   const routeDot = startRouteDot(map, legLines);
-  const dotToggle = $('#dot-toggle');
-  let dotOn = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try { if (localStorage.getItem('route-dot') === 'off') dotOn = false; } catch {}
-  dotToggle.checked = dotOn;
-  if (dotOn) routeDot.start(); else routeDot.stop();
-  dotToggle.onchange = () => {
-    dotToggle.checked ? routeDot.start() : routeDot.stop();
-    try { localStorage.setItem('route-dot', dotToggle.checked ? 'on' : 'off'); } catch {}
-  };
+  try { localStorage.removeItem('route-dot'); } catch {} // old on/off setting, no longer used
 
   // ── Budget strip on/off (e.g. to hide the money when showing the map to people) ──
   const moneyToggle = $('#money-toggle');
