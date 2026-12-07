@@ -111,5 +111,7 @@ function normalise(trip) {
   trip.stops.forEach(s => { if (!places.has(s.pin)) places.set(s.pin, []); places.get(s.pin).push(s); });
   [...places.values()].forEach((list, i) => list.forEach((s, j) => Object.assign(s, { num: i + 1, visit: j + 1, visits: list.length })));
   trip.placeCount = places.size;
+  // Legs are numbered by position, so the route, date slider and Play route always agree.
+  trip.legs.forEach((l, i) => (l.n = i));
   return trip;
 }

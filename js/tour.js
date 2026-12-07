@@ -22,11 +22,15 @@ export function initTour(app) {
   const byId = { home: trip.home };
   trip.stops.forEach(s => (byId[s.id] = s));
 
-  // The tour: home, leg 0, stop 1, leg 1, stop 2, … last leg, home.
-  const steps = [{ type: 'stop', entry: trip.home, first: true }];
+  // The tour: home, leg, place, leg, place, … last leg, home. Several stays in one place
+  // (same pin) are one step, and the moves between them (which go nowhere on the map) are skipped.
+  const pinOf = id => (id === 'home' ? 'home' : byId[id].pin);
+  const steps = [{ type: 'stop', entry: trip.home, stays: [trip.home], first: true }];
   for (const leg of trip.legs) {
+    const to = byId[leg.to];
+    if (leg.to !== 'home' && pinOf(leg.from) === pinOf(leg.to)) { steps[steps.length - 1].stays.push(to); continue; }
     steps.push({ type: 'leg', leg });
-    steps.push({ type: 'stop', entry: byId[leg.to], last: leg.to === 'home' });
+    steps.push({ type: 'stop', entry: to, stays: [to], last: leg.to === 'home' });
   }
 
   let at = -1, run = 0, playing = false, paused = false, wake = null;
@@ -90,10 +94,11 @@ export function initTour(app) {
       title = `${trip.home.flag || '🏠'} Back in ${trip.home.city}`;
       sub = `${fmt(trip.home.return.date)} · trip complete`;
     } else {
-      const s = step.entry;
-      kicker = `Stop ${s.num} of ${trip.placeCount}${s.visits > 1 ? ` · stay ${s.visit} of ${s.visits}` : ''}`;
+      const s = step.entry, all = step.stays, n = all.length;
+      const nights = all.reduce((a, x) => a + x.nights, 0);
+      kicker = `Stop ${s.num} of ${trip.placeCount}${n > 1 ? ` · ${n} stays` : ''}`;
       title = `${s.flag ? s.flag + ' ' : ''}${s.city}`;
-      sub = `${fmt(s.start)} – ${fmt(s.end)} · ${s.nights} night${s.nights === 1 ? '' : 's'}${s.title ? ' · ' + s.title : ''}`;
+      sub = `${fmt(s.start)} – ${fmt(all[n - 1].end)} · ${nights} night${nights === 1 ? '' : 's'}${n === 1 && s.title ? ' · ' + s.title : ''}`;
     }
     $('#tour-kicker').textContent = kicker;
     $('#tour-title').textContent = title;
@@ -114,6 +119,7 @@ export function initTour(app) {
         const legLine = legLines.find(l => l.leg.n === step.leg.n);
         app.selectPin(null);
         app.highlightLeg(step.leg.n);
+        app.routeDot.readyLeg(step.leg.n);   // this leg's vehicle, waiting at the start
         await flyToLeg(legLine);
         if (!(await untilResumed(token))) return;
         await app.routeDot.playLeg(step.leg.n, step.leg.pacific ? PACIFIC_SECONDS : LEG_SECONDS);

@@ -257,6 +257,11 @@ export function startRouteDot(map, legLines) {
   return {
     start() { looping = true; if (!solo) { t0 = null; run(); } },
     stop() { looping = false; if (!solo) halt(); },
+    // Play route: put leg n's vehicle at the start of that leg and keep it there (while the camera moves).
+    readyLeg(n) {
+      solo = { i: legs.findIndex(l => l.leg.n === n), t0: null, dur: Infinity, done: null };
+      run();
+    },
     // Play route: move along leg n once, over `seconds`. Resolves when it arrives.
     playLeg(n, seconds) {
       return new Promise(done => {
