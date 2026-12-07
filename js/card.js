@@ -75,12 +75,20 @@ const money = n => 'C$' + Number(n).toLocaleString('en-CA', { minimumFractionDig
 const mapsUrl = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e.mapsQuery || `${e.lat},${e.lng}`);
 const statusChip = s => `<span class="chip ${s}">${s === 'booked' ? 'Booked' : 'Planned'}</span>`;
 
-function section(title, content) {
+function section(title, content, extra = '') {
   if (!content || (Array.isArray(content) && !content.length)) return '';
   const inner = Array.isArray(content)
     ? `<ul>${content.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
     : `<p>${esc(content)}</p>`;
-  return `<section><h3>${title}</h3>${inner}</section>`;
+  return `<section><h3>${title}</h3>${inner}${extra}</section>`;
+}
+
+// Hotel links under "Stay", from the stop's "links": [{ "name": "…", "url": "https://…" }].
+function stayLinks(links) {
+  const ok = (links || []).filter(l => l?.name && /^https:\/\//.test(l.url || ''));
+  if (!ok.length) return '';
+  return `<div class="stay-links">${ok.map(l =>
+    `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>`;
 }
 
 function nav() {
@@ -116,7 +124,7 @@ function stopHtml(s) {
     <div><small>${s.status === 'booked' ? 'Cost (2 ppl)' : 'Target (2 ppl)'}</small><b>${money(s.costCad)}</b></div>
     <div>${statusChip(s.status)}</div>
   </div>
-  ${section('Stay', s.stay)}
+  ${section('Stay', s.stay, stayLinks(s.links))}
   ${section('Getting there', s.gettingThere)}
   ${section('Weather', s.weather)}
   ${section('Notes', s.notes)}
