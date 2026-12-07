@@ -46,9 +46,6 @@ async function start() {
   const { pins } = drawPins(map, trip, pin => {
     hideHint();
     openCard(indexOfStop(pin.stops[0].id));
-  }, {
-    // Tap a bubble of joined pins: zoom in until they come apart.
-    onGroup: bounds => { hideHint(); map.flyToBounds(bounds, { ...padding(), maxZoom: 11, duration: 0.8 }); }
   });
 
   // First view: the whole trip, centred on the Pacific.
