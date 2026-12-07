@@ -50,6 +50,8 @@ What's in `trip.json`:
 
 - Booked something? Change `"status": "planned"` to `"booked"` and update `"costCad"`. The pin turns solid orange.
 - Each stop has `stay`, `notes` and `todo` lists: one line per item, in quotes, separated by commas.
+- Optional `"links"`: buttons under Stay, e.g. `"links": [{ "name": "Hotel name", "url": "https://…" }]`
+  (only `https://` links are shown).
 - `"order"` is the travel order. Stays in the same city share a `"pin"` value: they get one pin and one stop
   number (the card shows "stay 1 of 3" and tabs to switch between them).
 - Route lines are in `"legs"` at the bottom. `"kind": "flight"` = orange curve, `"ground"` = dashed teal.
