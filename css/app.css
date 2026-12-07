@@ -506,3 +506,11 @@ body.card-open .edge-tab, body.touring .edge-tab, body.locked .edge-tab { opacit
 .budget-caret { display: inline-block; margin-left: 4px; color: var(--muted); transition: transform .2s; }
 .budget.open .budget-caret { transform: rotate(90deg); }
 .budget-more b { color: var(--text); }
+
+/* Hotel links under "Stay" */
+.stay-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.stay-links a {
+  font-size: 13px; padding: 6px 10px; border-radius: 999px; text-decoration: none;
+  color: var(--mango); border: 1px solid color-mix(in srgb, var(--mango) 45%, transparent);
+  background: color-mix(in srgb, var(--mango) 10%, transparent);
+}
