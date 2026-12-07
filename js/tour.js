@@ -28,7 +28,6 @@ export function initTour(app) {
     steps.push({ type: 'leg', leg });
     steps.push({ type: 'stop', entry: byId[leg.to], last: leg.to === 'home' });
   }
-  const stopCount = steps.filter(s => s.type === 'stop').length;
 
   let at = -1, run = 0, playing = false, paused = false, wake = null;
   const bar = $('#tour');
@@ -76,7 +75,6 @@ export function initTour(app) {
 
   // ── The bar's text ──
   function caption(step) {
-    const stopNo = steps.slice(0, steps.indexOf(step) + 1).filter(s => s.type === 'stop').length;
     let kicker, title, sub;
     if (step.type === 'leg') {
       const from = byId[step.leg.from], to = byId[step.leg.to];
@@ -84,16 +82,16 @@ export function initTour(app) {
       title = step.leg.dayLabel || `${step.leg.mode} to ${to.city}`;
       sub = `${from.city} → ${to.city}`;
     } else if (step.first) {
-      kicker = `Start · ${stopNo} of ${stopCount}`;
+      kicker = 'Start';
       title = `${trip.home.flag || '🏠'} ${trip.home.city}`;
       sub = `Leaving ${fmt(trip.home.depart.date)}`;
     } else if (step.last) {
-      kicker = `Home · ${stopNo} of ${stopCount}`;
+      kicker = 'Home';
       title = `${trip.home.flag || '🏠'} Back in ${trip.home.city}`;
       sub = `${fmt(trip.home.return.date)} · trip complete`;
     } else {
       const s = step.entry;
-      kicker = `Stop ${s.order} · ${stopNo} of ${stopCount}`;
+      kicker = `Stop ${s.num} of ${trip.placeCount}${s.visits > 1 ? ` · stay ${s.visit} of ${s.visits}` : ''}`;
       title = `${s.flag ? s.flag + ' ' : ''}${s.city}`;
       sub = `${fmt(s.start)} – ${fmt(s.end)} · ${s.nights} night${s.nights === 1 ? '' : 's'}${s.title ? ' · ' + s.title : ''}`;
     }

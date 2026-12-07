@@ -44,7 +44,7 @@ function html() {
     ${b.open.length ? `<ul class="ov-list">${b.open.map(s => {
       const n = daysBetween(t, parseDate(s.start));
       const when = n > 1 ? `in ${n} days` : n === 1 ? 'tomorrow' : n === 0 ? 'today' : 'started';
-      return `<li><button data-open="${esc(s.id)}"><span class="ov-num">${s.order}</span>
+      return `<li><button data-open="${esc(s.id)}"><span class="ov-num">${s.num}</span>
         <span class="ov-main"><b>${s.flag || ''} ${esc(s.city)}</b><small>${fmt(s.start)} · ${s.nights} nights · ${when}</small></span>
         <span class="ov-go">›</span></button></li>`;
     }).join('')}</ul>` : '<p>Everything is booked. 🎉</p>'}

@@ -86,7 +86,7 @@ function section(title, content) {
 function nav() {
   const prev = entries[(current - 1 + entries.length) % entries.length];
   const next = entries[(current + 1) % entries.length];
-  const name = e => e.id === 'home' ? e.city : `${e.order}. ${e.city}`;
+  const name = e => e.id === 'home' ? e.city : `${e.num}. ${e.city}${e.visits > 1 ? ` (${e.visit})` : ''}`;
   return `<footer class="card-nav">
     <button data-prev aria-label="Previous stop: ${esc(name(prev))}"><span>‹ Previous</span><small>${esc(name(prev))}</small></button>
     <a class="maps-btn" href="${mapsUrl(entries[current])}" target="_blank" rel="noopener">Street map ↗</a>
@@ -95,16 +95,16 @@ function nav() {
 }
 
 function stopHtml(s) {
-  // A city visited twice: little tabs to jump between the two visits.
+  // Several stays in one city: little tabs to jump between them.
   const visits = entries.filter(e => e.pin && e.pin === s.pin);
   const tabs = visits.length > 1 ? `<div class="visit-tabs">${visits.map(v =>
-    `<button data-goto="${v.id}" class="${v.id === s.id ? 'on' : ''}">Visit ${v.order} · ${fmt(v.start)}–${fmt(v.end)}</button>`).join('')}</div>` : '';
+    `<button data-goto="${v.id}" class="${v.id === s.id ? 'on' : ''}">Stay ${v.visit} · ${fmt(v.start)}–${fmt(v.end)}</button>`).join('')}</div>` : '';
 
   return `
   <header class="card-head">
-    <div class="badge ${s.status}">${s.order}</div>
+    <div class="badge ${s.status}">${s.num}</div>
     <div>
-      <p class="eyebrow">${s.flag || ''} ${esc(s.country)} · Stop ${s.order} of ${entries.length - 1}</p>
+      <p class="eyebrow">${s.flag || ''} ${esc(s.country)} · Stop ${s.num} of ${trip.placeCount}${s.visits > 1 ? ` · stay ${s.visit} of ${s.visits}` : ''}</p>
       <h2>${esc(s.city)}</h2>
       <p class="subtitle">${esc(s.title)}</p>
     </div>

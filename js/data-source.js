@@ -105,5 +105,11 @@ function normalise(trip) {
     s.stay = s.stay || []; s.notes = s.notes || []; s.todo = s.todo || [];
   });
   trip.stops.sort((a, b) => a.order - b.order);
+  // Stops are numbered by place: several stays in one city (same pin) share one number.
+  // s.num = place number, s.visit / s.visits = which stay in that place, trip.placeCount = places.
+  const places = new Map();
+  trip.stops.forEach(s => { if (!places.has(s.pin)) places.set(s.pin, []); places.get(s.pin).push(s); });
+  [...places.values()].forEach((list, i) => list.forEach((s, j) => Object.assign(s, { num: i + 1, visit: j + 1, visits: list.length })));
+  trip.placeCount = places.size;
   return trip;
 }

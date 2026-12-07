@@ -218,13 +218,13 @@ async function start() {
   window.tripApp = { map, trip, pins, openCard };
 }
 
-// "<trip title>" / "<travellers> · N days to go · 3 of 12 booked ›"
+// "<trip title>" / "<travellers> · N days to go · 3 of 12 stays booked ›"
 function renderTitle(trip) {
   const t = trip.trip, c = countdown(trip), b = bookings(trip);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   $('#title-main').textContent = t.title;
   document.title = t.title;
-  const booked = b.booked < b.total ? ` · ${b.booked} of ${b.total} booked` : ' · all booked';
+  const booked = b.booked < b.total ? ` · ${b.booked} of ${b.total} stays booked` : ' · all booked';
   $('#title-sub').innerHTML = `${esc(t.travellers)} · <b>${c.text}</b>${booked}${navigator.onLine ? '' : ' · <span class="offline">offline</span>'} <span class="chip-more">›</span>`;
 }
 

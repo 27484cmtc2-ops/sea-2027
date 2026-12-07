@@ -270,8 +270,8 @@ export function startRouteDot(map, legLines) {
 }
 
 // ── Pins ─────────────────────────────────────────────────────
-// One pin per place, in its country's colour. A city visited twice (e.g. stops 1 and 3) gets
-// one pin labelled "1·3". When zoomed out, pins that would sit on top of each other join into
+// One pin per place, in its country's colour, showing the place number (several stays in one
+// city share one pin and one number). When zoomed out, pins that would sit on top of each other join into
 // one bubble (flag + stop numbers); tap it to zoom in. See `regroup` below.
 const PIN_GAP = 8;    // px of space wanted between pins of the same country
 let S = null;         // { map, pins, onTap, onGroup, layer, visible }
@@ -301,8 +301,7 @@ export function drawPins(map, trip, onTap, { onGroup } = {}) {
       always: stops.some(s => s.alwaysLabel), order: first.order,
       status: stops.every(s => s.status === 'booked') ? 'booked' : 'planned',
       country: first.country, flag: first.flag || '', color: countryColor(first.country),
-      inner: `<span class="pin-num">${stops.map(s => s.order).join('·')}</span>`,
-      wide: stops.length > 1
+      inner: `<span class="pin-num">${first.num}</span>`
     }, onTap));
   }
 
@@ -385,14 +384,14 @@ function components(items, gap) {
 function makeBubble(members) {
   const { map } = S;
   const stops = members.flatMap(p => p.stops).sort((a, b) => a.order - b.order);
-  const nums = stops.map(s => s.order);
+  const nums = [...new Set(stops.map(s => s.num))];
   const range = nums.length > 1 ? `${nums[0]}–${nums[nums.length - 1]}` : `${nums[0]}`;
   const ctry = [...new Map([...members].sort((a, b) => a.order - b.order).map(p => [p.country, p])).values()];
   const one = ctry.length === 1;
   const lat = members.reduce((a, p) => a + p.latlng[0], 0) / members.length;
   const lng = members.reduce((a, p) => a + p.latlng[1], 0) / members.length;
   const status = members.every(p => p.status === 'booked') ? 'booked' : 'planned';
-  const label = one ? (members.length === 2 ? members.map(p => p.label).join(' · ') : ctry[0].country) : `${stops.length} stops`;
+  const label = one ? (members.length === 2 ? members.map(p => p.label).join(' · ') : ctry[0].country) : `${nums.length} stops`;
   const ring = one ? '' : `--ring:conic-gradient(${ctry.map((p, i) => `${p.color} ${i / ctry.length * 360}deg ${(i + 1) / ctry.length * 360}deg`).join(',')});`;
   const style = `--c:${one ? ctry[0].color : '#fff'};${ring}`;
   const b = {
