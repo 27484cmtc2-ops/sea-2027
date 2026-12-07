@@ -74,12 +74,11 @@ travel day (that leg lights up), and if the next stop starts the day after, it's
 strip can be switched off in the layers menu. The moving vehicle only travels the route while ▶ Play route runs.
 
 **More map:** swipe the date panel down (or tap its little handle) and the legend left (or tap its ‹) to hide
-
-**Country colours and grouped pins:** each country gets its own colour (pins, date slider, legend), handed out
-from `COUNTRY_PALETTE` in `js/config.js` in trip order. To choose them, add `"countryColors": { "<country>": "#hex" }`
-to the locked data. When zoomed out, pins that would overlap join into one bubble (flag + stop numbers);
-tap it to zoom in. The selected stop always stays on its own.
 them. A small tab stays at the edge: tap it or swipe it back to bring the panel back. Each phone remembers.
+
+**Country colours:** each country gets its own colour (pins, date slider, legend), handed out
+from `COUNTRY_PALETTE` in `js/config.js` in trip order. To choose them, add `"countryColors": { "<country>": "#hex" }`
+to the locked data.
 
 ## Trip overview, visa days and to-dos
 
