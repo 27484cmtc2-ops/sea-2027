@@ -514,3 +514,14 @@ body.card-open .edge-tab, body.touring .edge-tab, body.locked .edge-tab { opacit
   color: var(--mango); border: 1px solid color-mix(in srgb, var(--mango) 45%, transparent);
   background: color-mix(in srgb, var(--mango) 10%, transparent);
 }
+
+/* Top attractions: name links to the map, then type · cost, then a tip. */
+.attractions ul { list-style: none; padding: 0; margin: 0; }
+.attractions li { padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--muted) 20%, transparent); }
+.attractions li:first-child { border-top: 0; }
+.attractions li b { display: block; font-weight: 600; }
+.attractions li.top b { color: var(--mango); }
+.attractions li a { color: inherit; text-decoration: none; }
+.attractions li small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.attractions li span { display: block; font-size: 13px; margin-top: 3px; }
+.attractions details summary { cursor: pointer; color: var(--mango); font-size: 13px; padding: 6px 0; }
