@@ -91,6 +91,24 @@ function stayLinks(links) {
     `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>`;
 }
 
+// "Top attractions", from "attractions": [{ name, type, cost, tip, top, url }]. Several stays in one
+// city share one list (it may sit on any of them). Top picks first; the rest fold away.
+function attractionsHtml(s) {
+  const list = s.attractions || entries.find(e => e.pin === s.pin && e.attractions)?.attractions;
+  if (!list?.length) return '';
+  const item = a => {
+    const name = /^https:\/\//.test(a.url || '')
+      ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)} ↗</a>` : esc(a.name);
+    const meta = [a.type, a.cost].filter(Boolean).map(esc).join(' · ');
+    return `<li class="${a.top ? 'top' : ''}"><b>${a.top ? '★ ' : ''}${name}</b>${meta ? `<small>${meta}</small>` : ''}${a.tip ? `<span>${esc(a.tip)}</span>` : ''}</li>`;
+  };
+  const top = list.filter(a => a.top), rest = list.filter(a => !a.top);
+  return `<section class="attractions"><h3>Top attractions</h3>
+    <ul>${top.map(item).join('')}</ul>
+    ${rest.length ? `<details><summary>${rest.length} more</summary><ul>${rest.map(item).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
 function nav() {
   const prev = entries[(current - 1 + entries.length) % entries.length];
   const next = entries[(current + 1) % entries.length];
@@ -128,6 +146,7 @@ function stopHtml(s) {
   ${section('Getting there', s.gettingThere)}
   ${section('Weather', s.weather)}
   ${section('Notes', s.notes)}
+  ${attractionsHtml(s)}
   ${visaHtml(s)}
   ${s.todo.length ? `<section class="todo"><h3>To do</h3>${todoList(s.todo.map(t => ({ stop: s, text: t })))}</section>` : ''}
   ${nav()}`;
