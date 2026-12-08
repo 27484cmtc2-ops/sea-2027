@@ -91,7 +91,7 @@ function stayLinks(links) {
     `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)} ↗</a>`).join('')}</div>`;
 }
 
-// "Top attractions", from "attractions": [{ name, type, cost, tip, top, url }]. Several stays in one
+// "Top attractions", from "attractions": [{ name, type, cost, tip, hours, top, url }]. Several stays in one
 // city share one list (it may sit on any of them). Top picks first; the rest fold away.
 function attractionsHtml(s) {
   const list = s.attractions || entries.find(e => e.pin === s.pin && e.attractions)?.attractions;
@@ -100,7 +100,9 @@ function attractionsHtml(s) {
     const name = /^https:\/\//.test(a.url || '')
       ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)} ↗</a>` : esc(a.name);
     const meta = [a.type, a.cost].filter(Boolean).map(esc).join(' · ');
-    return `<li class="${a.top ? 'top' : ''}"><b>${a.top ? '★ ' : ''}${name}</b>${meta ? `<small>${meta}</small>` : ''}${a.tip ? `<span>${esc(a.tip)}</span>` : ''}</li>`;
+    // "When" line: opening hours / best time; FREE (a free day, time or show) is highlighted.
+    const when = a.hours ? `<em>When: ${esc(a.hours).replace(/\bFREE\b/g, '<mark>FREE</mark>')}</em>` : '';
+    return `<li class="${a.top ? 'top' : ''}"><b>${a.top ? '★ ' : ''}${name}</b>${meta ? `<small>${meta}</small>` : ''}${a.tip ? `<span>${esc(a.tip)}</span>` : ''}${when}</li>`;
   };
   const top = list.filter(a => a.top), rest = list.filter(a => !a.top);
   return `<section class="attractions"><h3>Top attractions</h3>
