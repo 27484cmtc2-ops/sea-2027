@@ -51,7 +51,7 @@ What's in `trip.json`:
 - Booked something? Change `"status": "planned"` to `"booked"` and update `"costCad"`. The pin turns solid orange.
 - Each stop has `stay`, `notes` and `todo` lists: one line per item, in quotes, separated by commas.
 - Optional `"links"`: buttons under Stay, e.g. `"links": [{ "name": "Hotel name", "url": "https://…" }]`
-- Optional `"attractions"`: the "Top attractions" section, e.g. `"attractions": [{ "name": "…", "type": "Museum", "cost": "Free", "tip": "…", "top": true, "url": "https://…" }]`. Top picks show first; the rest fold under "more". Stays in the same city share one list.
+- Optional `"attractions"`: the "Top attractions" section, e.g. `"attractions": [{ "name": "…", "type": "Museum", "cost": "Free", "tip": "…", "hours": "9 am – 5 pm. FREE on Sundays", "top": true, "url": "https://…" }]`. Top picks show first; the rest fold under "more". Stays in the same city share one list. The word FREE in `hours` is highlighted.
   (only `https://` links are shown).
 - `"order"` is the travel order. Stays in the same city share a `"pin"` value: they get one pin and one stop
   number (the card shows "stay 1 of 3" and tabs to switch between them).
