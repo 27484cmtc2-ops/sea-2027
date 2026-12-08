@@ -524,4 +524,6 @@ body.card-open .edge-tab, body.touring .edge-tab, body.locked .edge-tab { opacit
 .attractions li a { color: inherit; text-decoration: none; }
 .attractions li small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .attractions li span { display: block; font-size: 13px; margin-top: 3px; }
+.attractions li em { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.attractions li mark { background: color-mix(in srgb, #7ee081 22%, transparent); color: #7ee081; font-weight: 700; padding: 0 4px; border-radius: 4px; }
 .attractions details summary { cursor: pointer; color: var(--mango); font-size: 13px; padding: 6px 0; }
