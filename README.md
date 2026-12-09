@@ -23,6 +23,7 @@ The trip details are locked with a passphrase, so this public repo and website s
 | `tools/lock.mjs` | Makes the locked copy. |
 | `js/config.js` | Settings: map tiles, CARTO key, data source, colours. |
 | `index.html`, `css/app.css` | Page layout and styling, lock screen. |
+| `css/money.css` | Tab bar, Planner, Money and the "+" form. |
 | `js/app.js` | Start-up, buttons, title chip, lock screen. |
 | `js/crypto.js` | Unlocks the trip data in the browser. |
 | `js/map.js` | Map tiles, route lines, pins, label collision. |
@@ -35,7 +36,12 @@ The trip details are locked with a passphrase, so this public repo and website s
 | `js/panels.js` | Swipe the date panel / legend away and back. |
 | `js/countries.js` | One colour per country for pins, slider and legend (palette in `config.js`). |
 | `js/tour.js` | "Play route": the ▶ button's guided tour, stop by stop. |
-| `js/timeline.js` | Date slider ("Where are we on…"), Today button, budget strip. |
+| `js/timeline.js` | Date slider ("Where are we on…"), Today button; draws the budget strip (shown in Money). |
+| `js/planner.js` | Planner tab: month calendar, cost per day, tap a day for details. |
+| `js/quickadd.js` | The "+" button: add an expense; "who's using this phone". |
+| `js/money.js` | Money tab: Budget and Wallet (cash). |
+| `js/money-store.js` | Sheet copy on the phone, the waiting-to-sync queue, exchange rates, the sums. |
+| `js/ui.js` | Pop-up panel, messages, the sync pill. |
 | `js/data-source.js` | Loads and unlocks the trip (plus Google Sheet overrides, optional). |
 | `js/sheet-api.js` | Private read/add/delete connection to the Google Sheet (see below). |
 | `tools/apps-script/Code.gs` | The Apps Script that sits in the sheet and answers the app. |
@@ -65,8 +71,10 @@ What's in `trip.json`:
 - **Roads:** a ground leg's `"road"` is a list of `[lat, lng]` points the dashed line passes through, so it
   follows the real highway instead of cutting across water. Legs with `"via"` have one list per part
   (`[]` for the ferry part). Get a point by right-clicking a spot in Google Maps and clicking the numbers.
-- **Budget strip:** update `"spentCad"` in `"budget"` as you pay for things.
-  `"plannedTotalCad"` is the whole plan; the strip shows how far it is over or under the monthly goal.
+- **Budget strip:** it now comes from the sheet (Budget tab). `"budget"` in the trip data is only used
+  until the sheet has been read once.
+- **People:** `"people": ["…", "…"]` are the names offered in "Who's using this phone?" and the cash wallet.
+  They must match the sheet's "Added by" / "Person" dropdowns.
 
 If the lock script stops with a JSON error, paste the file into a JSON checker to find the comma or quote.
 After changing code (not data), bump `VERSION` at the top of `sw.js` so phones refresh. The app checks for a
@@ -77,8 +85,8 @@ shows which version a phone is running (at the bottom).
 
 "Where are we on…" at the bottom works out each day from the stop dates: the day you leave a place is a
 travel day (that leg lights up), and if the next stop starts the day after, it's an overnight travel day.
-**Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The budget
-strip can be switched off in the layers menu. The moving vehicle only travels the route while ▶ Play route runs.
+**Today** jumps to today's date (day 1 before the trip). Tap the place name to open its card. The moving
+vehicle only travels the route while ▶ Play route runs. (The budget strip is in the Money tab.)
 
 **More map:** swipe the date panel down (or tap its little handle) and the legend left (or tap its ‹) to hide
 them. A small tab stays at the edge: tap it or swipe it back to bring the panel back. Each phone remembers.
@@ -127,10 +135,51 @@ Open it from the home-screen icon on Wi-Fi, enter the passphrase, then (layers b
 offline**. On iPhone the home-screen app has its own storage, separate from Safari, so unlock and save the
 maps from the home-screen app.
 
+## Tabs: Map | Planner | Money
+
+The bar at the bottom switches between three screens. **Map** is the map above.
+
+**Planner** is a month calendar of the whole trip. Each day is coloured by country and travel days have a
+small vehicle icon. Each day shows what it costs: **green** at or under the daily target, **red** over.
+The target is "Daily target (CAD, for two)" in the sheet's Planner settings tab. Tap a day to see where
+you sleep, the transport that day and that day's spending.
+- Only Expenses rows with "Show in daily planner" = Yes count (long-haul flights, insurance and visas don't).
+- A cost is spread over the days it's used: "CAD per day" from Use from to Use until (one day if there's
+  no Use until). So a stay shows on each night, not on the day it was paid.
+
+**"+" (Planner and Money)** adds an expense: amount first, the currency of the country you're in that day,
+a category, Card or Cash, an optional note. It's saved in Expenses with Status Paid, today's date, Use
+from = today, and "Amount (CAD)" as a formula (local amount × rate). The first time, the phone asks who's
+using it; that name goes in "Added by".
+
+**Exchange rates** are fetched once a day when online (open.er-api.com, backup: fawazahmed0's
+currency-api on jsDelivr; both include VND), kept on the phone and written to the Exchange rates tab
+(Source = Auto). Each expense keeps the rate it was saved with. If there's no rate (offline), type one:
+"1 CAD = how many …?".
+
+**Offline:** everything is saved on the phone first, then sent. With no signal it waits and is sent
+automatically when the phone is back online; the pill at the top says how many are waiting. Sending
+twice can't make two rows (each entry carries its own Entry ID). If the sheet refuses an entry (e.g. a
+name that's not on a dropdown list), it stays on the phone marked "not saved": tap the pill to try again
+or remove it.
+
+**Money → Budget:** the budget strip, ahead/behind the daily target so far (same days as the Planner),
+paid vs not paid yet, and each category's planned / actual / left from the Budget tab (header in row 10).
+Entries still waiting to sync are already counted.
+
+**Money → Wallet** (cash, no itemizing):
+- **Took out cash:** cash received, ATM fee (local), who. The CAD the bank charged can be added later
+  ("Add CAD"); it gives the real ATM rate (CAD charged ÷ cash received, averaged per currency).
+- **Count my wallet** (each night, each person): what's left. Cash spent = last count + withdrawals since
+  − new count. The app keeps **one** Expenses row per day ("Cash spent (wallet count)", Food and daily
+  spending, Cash), converted at the average ATM rate (today's rate if there's none yet). Counting again the
+  same day corrects it. A day with two currencies gets one CAD total, with the split in Notes.
+- **Cash on hand** per currency = each person's last count + withdrawals since.
+
 ## Google Sheet connection (private)
 
-The app can read and add rows in the trip's Google Sheet (Expenses, Cash wallet, Exchange rates,
-Planner settings) **without publishing the sheet**. It talks to a small Apps Script bound to the sheet,
+The app reads Expenses, Cash wallet, Exchange rates, Planner settings and Budget, and writes Expenses,
+Cash wallet and Exchange rates, **without publishing the sheet**. It talks to a small Apps Script bound to the sheet,
 and the script refuses every request that lacks a long random token.
 
 1. Open the sheet → **Extensions → Apps Script**, paste `tools/apps-script/Code.gs`, save.
@@ -142,11 +191,15 @@ and the script refuses every request that lacks a long random token.
 5. Layers menu → **Test sheet connection**. It reads Expenses, adds a test row and deletes it again.
 
 Rules the script follows: cells are matched by header name, formula columns are never written
-(Expenses: Days in planner, CAD per day; Cash wallet: Rate), values in dropdown columns must be on the
+(Expenses: Days in planner, CAD per day; Cash wallet: Rate). The one formula it writes is Amount (CAD) =
+local amount × rate in an expense's own row, and only when the app sends a local amount and a rate.
+Adding a row whose Entry ID (Exchange rates: Currency) is already there updates only the given cells of
+that row. Values in dropdown columns must be on the
 dropdown's list (otherwise nothing is written), the next row goes after the last row with
 anything typed in it, deleting moves the rows below up (whole rows are never deleted, so the
 ARRAYFORMULAs in row 2 and the Cash wallet summary table in L:O stay put), and writes are locked so two
-phones can't collide. Budget and Route can't be touched. After editing the script, deploy a **new
+phones can't collide. Budget (read only: the category table and the lines above it) and Route can't be
+changed. After editing the script, deploy a **new
 version** (Manage deployments → ✎ → New version) or the old code keeps running.
 
 **Without pasting (clasp):** the script can also be uploaded with Google's `clasp` tool. Keep its project
@@ -169,4 +222,6 @@ are ignored. The published sheet is **not** locked, so leave out anything privat
 python3 -m http.server 8742
 ```
 
-Then open <http://localhost:8742>.
+Then open <http://localhost:8742>. To try the Planner and Money tabs without touching the real sheet,
+point the app at a fake one: in the browser console, `localStorage.setItem('test-sheet-api',
+JSON.stringify({ url: 'http://localhost:<port>/exec', token: '…' }))` (only works on localhost).
