@@ -12,6 +12,7 @@ import { initOverview, openOverview } from './overview.js';
 import { initPanels } from './panels.js';
 import { countdown, bookings } from './trip-stats.js';
 import { initCountries, countries } from './countries.js';
+import { initSheetApi, testConnection } from './sheet-api.js';
 
 const $ = s => document.querySelector(s);
 const isWide = () => matchMedia('(min-width: 768px)').matches;
@@ -201,6 +202,28 @@ async function start() {
     $('#lg-countries').innerHTML = countries()
       .map(c => `<span title="${c.name}"><i class="lg-dot" style="--c:${c.color}"></i>${c.flag}</span>`).join('');
   }
+
+  // ── Google Sheet: private connection (see js/sheet-api.js) ──
+  initSheetApi(trip);
+  let testing = false;
+  $('#sheet-test').onclick = async () => {
+    if (testing) return;
+    testing = true;
+    const btn = $('#sheet-test'), status = $('#sheet-status');
+    btn.disabled = true;
+    status.className = 'pop-note';
+    status.textContent = 'Testing: reading Expenses, then adding and deleting a test row…';
+    try {
+      status.textContent = await testConnection();
+      status.classList.add('ok');
+    } catch (err) {
+      status.textContent = 'Not connected. ' + err.message;
+      status.classList.add('bad');
+    } finally {
+      btn.disabled = false;
+      testing = false;
+    }
+  };
 
   // ── Lock this phone again (it will ask for the passphrase next time) ──
   $('#forget-btn').onclick = () => { forgetKey(); location.reload(); };
