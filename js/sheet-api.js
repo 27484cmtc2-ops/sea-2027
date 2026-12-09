@@ -1,0 +1,90 @@
+// Private connection to the trip's Google Sheet, through the Apps Script in tools/apps-script/Code.gs.
+// The script's address and token live INSIDE the locked trip data ("sheetApi": { "url", "token" }),
+// so only someone with the passphrase can reach the sheet. Nothing here is published.
+//
+//   readTab(tab)              → [{ <header>: value, …, _row }]
+//   appendRow(tab, row)       → { row, entryId }   (row = { "<header>": value }, matched by header name)
+//   deleteRow(tab, entryId)   → { deleted }
+// Each throws an Error with a plain-words message if it can't reach the sheet.
+
+const TIMEOUT_MS = 20000;
+let api = null;
+
+export function initSheetApi(trip) {
+  const s = trip && trip.sheetApi;
+  // https only (http://localhost is allowed for testing on a computer).
+  api = s && /^(https:\/\/|http:\/\/localhost[:/])/.test(s.url || '') && s.token ? { url: s.url, token: s.token } : null;
+}
+
+export const sheetReady = () => !!api;
+
+export async function readTab(tab) {
+  return (await call({ action: 'read', tab })).rows;
+}
+
+export async function appendRow(tab, row) {
+  const r = await call({ action: 'append', tab, row });
+  return { row: r.row, entryId: r.entryId };
+}
+
+export async function deleteRow(tab, entryId) {
+  return { deleted: (await call({ action: 'delete', tab, entryId })).deleted };
+}
+
+async function call(body) {
+  if (!api) throw new Error('The sheet connection isn’t set up yet: add "sheetApi" (url and token) to the trip data, then lock and upload it.');
+  if (!navigator.onLine) throw new Error('You’re offline. The sheet needs an internet connection.');
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  let res;
+  try {
+    // text/plain keeps this a "simple" request, so the browser sends it straight away (no CORS preflight).
+    res = await fetch(api.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...body, token: api.token }),
+      signal: ctrl.signal,
+      cache: 'no-store',
+      redirect: 'follow'
+    });
+  } catch (err) {
+    throw new Error(err.name === 'AbortError'
+      ? 'The sheet didn’t answer within 20 seconds. Check the connection and try again.'
+      : 'Couldn’t reach the sheet. Check the internet connection and the script address (sheetApi.url).');
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); } catch {
+    throw new Error('The script answered with a web page instead of data. Deploy it as a web app with "Who has access: Anyone" and use the address ending in /exec.');
+  }
+  if (!data.ok) throw new Error(MESSAGES[data.error] || data.message || 'The sheet said no.');
+  return data;
+}
+
+const MESSAGES = {
+  'bad-token': 'The sheet rejected this app’s token. Check that sheetApi.token in the trip data matches TOKEN in the script’s properties.',
+  'no-token-set': 'The script has no token yet. In Apps Script, run makeToken once.',
+  busy: 'Someone else is saving to the sheet right now. Try again in a moment.'
+};
+
+// For the "Test sheet connection" button: read Expenses, add a test row, delete it again.
+// The test row has no Category and isn't shown in the planner, so the budget ignores it.
+export async function testConnection() {
+  const n = (await readTab('Expenses')).length;
+  const today = new Date();
+  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const added = await appendRow('Expenses', {
+    Date: iso, What: 'Connection test', 'Amount (CAD)': 0, 'Show in daily planner': 'No',
+    Notes: 'Added by the app to test the connection. It deletes this row straight away.'
+  });
+  try {
+    await deleteRow('Expenses', added.entryId);
+  } catch (err) {
+    throw new Error(`Read and write work, but the test row (${added.entryId}) couldn’t be deleted: ${err.message} Delete it in the sheet.`);
+  }
+  return `Connected: read ${n} expense${n === 1 ? '' : 's'}, write test OK.`;
+}
