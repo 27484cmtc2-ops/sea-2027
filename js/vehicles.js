@@ -37,3 +37,6 @@ export function vehicleHtml(vehicle, kind) {
   const svg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[vehicle] || PATHS.bus}"/></svg>`;
   return `<span class="veh veh-${vehicle} veh-${kind}">${svg}</span>`;
 }
+
+// Just the icon (no badge), e.g. for the planner calendar.
+export const vehicleSvg = vehicle => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[vehicle] || PATHS.bus}"/></svg>`;
