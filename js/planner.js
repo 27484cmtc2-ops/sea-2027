@@ -64,7 +64,7 @@ export function render() {
   const byDate = new Map(days.map(d => [d.date, d]));
 
   let html = `<div class="plan-key">
-      <span>Daily target <b>${target ? cad(target) : '—'}</b> for two</span>
+      <span>Daily target <b>${target ? cad(target) : '—'}</b> for two: ${M.DAILY_COVERS}</span>
       <span class="k-ok">● at or under</span><span class="k-over">● over</span>
     </div>
     <div class="plan-countries">${countries().map(c => `<span style="--c:${c.color}"><i></i>${c.flag} ${esc(c.name)}</span>`).join('')}</div>`;
@@ -94,7 +94,7 @@ export function render() {
     }
     html += '</div></section>';
   }
-  html += `<p class="muted small">* waiting to sync. Long-haul flights, insurance and visas (“Show in daily planner” = No) aren’t in the calendar.</p>`;
+  html += `<p class="muted small">* waiting to sync. Long-haul and regional flights, travel insurance and visas aren’t in the calendar or the daily target (“Show in daily planner” = No); they’re in Money → Budget.</p>`;
   body.innerHTML = html;
   body.querySelectorAll('.day[data-date]').forEach(b => b.onclick = () => openDay(b.dataset.date));
 }

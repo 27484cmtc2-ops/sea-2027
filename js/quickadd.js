@@ -37,6 +37,7 @@ export function openQuickAdd() {
     <div class="rate-line" id="qa-rate"></div>
     <h3>Category</h3>
     <div class="chips" id="qa-cats">${M.CATEGORIES.map(c => `<button class="chip" data-cat="${esc(c)}">${esc(CAT_LABELS[c] || c)}</button>`).join('')}</div>
+    <p class="small muted" id="qa-catnote"></p>
     <h3>Paid with</h3>
     <div class="seg" id="qa-paid"><button data-paid="Card" class="on">Card</button><button data-paid="Cash">Cash</button></div>
     <label class="field"><span>Note (optional)</span><input id="qa-note" type="text" maxlength="120" placeholder="e.g. Dinner at the night market" autocomplete="off"></label>
@@ -52,6 +53,7 @@ export function openQuickAdd() {
     $('#qa-cur', p).textContent = cur;
     p.querySelectorAll('[data-cur]').forEach(b => b.classList.toggle('on', b.dataset.cur === cur));
     p.querySelectorAll('[data-cat]').forEach(b => b.classList.toggle('on', b.dataset.cat === cat));
+    $('#qa-catnote', p).textContent = cat && !M.inPlanner(cat) ? 'Not in the daily planner: tracked in Money → Budget.' : '';
     p.querySelectorAll('[data-paid]').forEach(b => b.classList.toggle('on', b.dataset.paid === paid));
     const r = rate(), a = amount();
     $('#qa-conv', p).innerHTML = cur === M.HOME_CURRENCY ? '' : a && r ? `≈ <b>${cad(a * r, 2)}</b>` : '';
@@ -101,7 +103,7 @@ export function openQuickAdd() {
     const save = person => {
       const row = {
         'Entry ID': M.newId('E'), Date: today, Category: cat, What: note || cat,
-        'Use from': today, 'Show in daily planner': 'Yes', 'Paid with': paid, Status: 'Paid',
+        'Use from': today, 'Show in daily planner': M.inPlanner(cat) ? 'Yes' : 'No', 'Paid with': paid, Status: 'Paid',
         'Amount (local currency)': a, Currency: cur, 'Rate (CAD per 1 unit)': +(+r).toPrecision(6),
         'Added by': person, Notes: manualRate ? 'Rate typed in by hand' : ''
       };

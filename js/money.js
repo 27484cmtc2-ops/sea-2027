@@ -76,7 +76,7 @@ function renderBudgetView() {
   const target = M.dailyTarget();
   let paceHtml;
   if (!pace.started) paceHtml = `<div class="big-line"><span>Trip starts in</span><b>${pace.daysToGo} day${pace.daysToGo === 1 ? '' : 's'}</b></div>
-      <p class="small muted">Daily target ${cad(target)} for two (food, stays, transport, activities: everything in the Planner).
+      <p class="small muted">Daily target ${cad(target)} for two: ${M.DAILY_COVERS}. Flights, insurance and visas are counted only below.
       Once we’re travelling this shows if we’re ahead or behind.</p>`;
   else {
     const ahead = pace.diff >= 0;
