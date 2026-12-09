@@ -79,7 +79,7 @@ export async function testConnection() {
   const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const added = await appendRow('Expenses', {
     Date: iso, What: 'Connection test', 'Amount (CAD)': 0, 'Show in daily planner': 'No',
-    Notes: 'Added by the app to test the connection. It deletes this row straight away.', 'Added by': 'App test'
+    Notes: 'Added by the app to test the connection. It deletes this row straight away.'
   });
   try {
     await deleteRow('Expenses', added.entryId);
