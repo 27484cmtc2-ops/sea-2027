@@ -140,11 +140,16 @@ and the script refuses every request that lacks a long random token.
 5. Layers menu → **Test sheet connection**. It reads Expenses, adds a test row and deletes it again.
 
 Rules the script follows: cells are matched by header name, formula columns are never written
-(Expenses: Days in planner, CAD per day; Cash wallet: Rate), the next row goes after the last row with
+(Expenses: Days in planner, CAD per day; Cash wallet: Rate), values in dropdown columns must be on the
+dropdown's list (otherwise nothing is written), the next row goes after the last row with
 anything typed in it, deleting moves the rows below up (whole rows are never deleted, so the
 ARRAYFORMULAs in row 2 and the Cash wallet summary table in L:O stay put), and writes are locked so two
 phones can't collide. Budget and Route can't be touched. After editing the script, deploy a **new
 version** (Manage deployments → ✎ → New version) or the old code keeps running.
+
+**Without pasting (clasp):** the script can also be uploaded with Google's `clasp` tool. Keep its project
+files (`.clasp.json`, a `Secret.gs` holding `var SECRET_TOKEN = '…';`, and an `appsscript.json` limited to
+`spreadsheets.currentonly`) in `private/apps-script/`, never in the repo. See the top of `Code.gs`.
 
 In the app: `js/sheet-api.js` → `readTab(tab)`, `appendRow(tab, row)`, `deleteRow(tab, entryId)`.
 
