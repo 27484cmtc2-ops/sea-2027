@@ -269,6 +269,33 @@ function askPassphrase(message) {
 start();
 
 // Offline support (see sw.js). Only on http(s), not when opening the file directly.
+// Updates: phones often bring the app back from the background instead of relaunching it, which never
+// checks for a new version. So check on start and every time the app comes back to the front, and when a
+// new version has taken over, reload once so it shows straight away (not only on the next launch).
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(err => console.warn('Service worker failed', err));
+  const sw = navigator.serviceWorker;
+  const hadController = !!sw.controller; // false on the very first visit: nothing to refresh then
+  let reloading = false;
+  // Only boxes on screen count (the lock screen keeps its passphrase box, hidden, after unlocking).
+  const typing = () => [...document.querySelectorAll('input[type=password], input[type=text]')].some(i => i.value && i.offsetParent !== null);
+  const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
+
+  sw.register('sw.js').then(reg => {
+    const check = () => reg.update().catch(() => {}); // offline: just try again next time
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 60 * 60 * 1000); // and hourly while it stays open
+  }).catch(err => console.warn('Service worker failed', err));
+
+  sw.addEventListener('controllerchange', () => {
+    if (!hadController) return;
+    if (!typing()) return reloadNow();
+    // Don't wipe a passphrase being typed: refresh the next time the app goes to the background.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') reloadNow(); });
+  });
+
+  // Show which version this phone is running (layers menu).
+  sw.addEventListener('message', e => {
+    if (e.data && e.data.version) document.querySelector('#app-version').textContent = 'App version ' + e.data.version;
+  });
+  sw.ready.then(() => sw.controller && sw.controller.postMessage('version'));
 }

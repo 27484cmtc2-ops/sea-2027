@@ -1,14 +1,15 @@
 // Service worker: makes the app work offline.
 //
 //  • App files (HTML/CSS/JS/icons): served from storage instantly, refreshed in the background.
-//    → after you push a change, it shows up on the 2nd open (or bump VERSION to force it).
+//    → after you push a change, bump VERSION: the app checks for it on start and whenever it comes back
+//      to the front, and reloads once when the new version takes over.
 //  • data/trip.enc.json (the locked trip): always tries the network first, so your edits show up right away;
 //    falls back to the saved copy offline.
 //  • Map tiles: served from storage if we have them; every tile you look at is kept
 //    (up to MAX_RUNTIME_TILES, oldest dropped first — like a normal browser cache).
 //    "Save maps for offline" fills a separate, permanent store (CARTO only).
 
-const VERSION = 'v27'; // bump this after changing app files to force phones to refresh
+const VERSION = 'v28'; // bump this after changing app files to force phones to refresh
 const SHELL = 'shell-' + VERSION;
 const FONTS = 'fonts';
 const TILES_RUNTIME = 'tiles-runtime';   // tiles you've viewed (trimmed)
@@ -38,6 +39,11 @@ self.addEventListener('activate', e => {
       if (key.startsWith('shell-') && key !== SHELL) await caches.delete(key);
     await self.clients.claim();
   })());
+});
+
+// The page asks which version is running (shown in the layers menu).
+self.addEventListener('message', e => {
+  if (e.data === 'version' && e.source) e.source.postMessage({ version: VERSION });
 });
 
 self.addEventListener('fetch', e => {
