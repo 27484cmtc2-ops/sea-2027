@@ -11,7 +11,10 @@ const TIMEOUT_MS = 20000;
 let api = null;
 
 export function initSheetApi(trip) {
-  const s = trip && trip.sheetApi;
+  let s = trip && trip.sheetApi;
+  // Testing on a computer only: a fake sheet server can stand in for the real one
+  // (localStorage "test-sheet-api" = {"url": "http://localhost:…/exec", "token": "…"}).
+  if (typeof location !== 'undefined' && location.hostname === 'localhost') try { s = JSON.parse(localStorage.getItem('test-sheet-api')) || s; } catch {}
   // https only (http://localhost is allowed for testing on a computer).
   api = s && /^(https:\/\/|http:\/\/localhost[:/])/.test(s.url || '') && s.token ? { url: s.url, token: s.token } : null;
 }
@@ -19,7 +22,9 @@ export function initSheetApi(trip) {
 export const sheetReady = () => !!api;
 
 export async function readTab(tab) {
-  return (await call({ action: 'read', tab })).rows;
+  const data = await call({ action: 'read', tab });
+  if (data.summary) data.rows.summary = data.summary; // label | value pairs above a table (Budget tab)
+  return data.rows;
 }
 
 export async function appendRow(tab, row) {
@@ -33,7 +38,7 @@ export async function deleteRow(tab, entryId) {
 
 async function call(body) {
   if (!api) throw new Error('The sheet connection isn’t set up yet: add "sheetApi" (url and token) to the trip data, then lock and upload it.');
-  if (!navigator.onLine) throw new Error('You’re offline. The sheet needs an internet connection.');
+  if (!navigator.onLine) throw netError('You’re offline. The sheet needs an internet connection.');
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -49,7 +54,7 @@ async function call(body) {
       redirect: 'follow'
     });
   } catch (err) {
-    throw new Error(err.name === 'AbortError'
+    throw netError(err.name === 'AbortError'
       ? 'The sheet didn’t answer within 20 seconds. Check the connection and try again.'
       : 'Couldn’t reach the sheet. Check the internet connection and the script address (sheetApi.url).');
   } finally {
@@ -61,8 +66,20 @@ async function call(body) {
   try { data = JSON.parse(text); } catch {
     throw new Error('The script answered with a web page instead of data. Deploy it as a web app with "Who has access: Anyone" and use the address ending in /exec.');
   }
-  if (!data.ok) throw new Error(MESSAGES[data.error] || data.message || 'The sheet said no.');
+  if (!data.ok) {
+    const e = new Error(MESSAGES[data.error] || data.message || 'The sheet said no.');
+    e.code = data.error;
+    if (data.error === 'busy') e.network = true; // worth trying again later
+    throw e;
+  }
   return data;
+}
+
+// "No signal" kind of error: the entry can wait and be sent later. Any other error needs a fix first.
+function netError(message) {
+  const e = new Error(message);
+  e.network = true;
+  return e;
 }
 
 const MESSAGES = {

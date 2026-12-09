@@ -319,7 +319,6 @@ body.card-open .dock { transform: translateY(130%); opacity: 0; pointer-events: 
 .budget-text em.under { color: var(--teal); }
 .budget-more { display: none; font-size: 12.5px; color: var(--text); margin-top: 4px; }
 .budget.open .budget-more { display: block; }
-.hide-money .budget { display: none; }
 
 /* "Where are we" pin: pulsing ring. Travel day: the active leg glows, the rest fade. */
 .pin-marker.here .pin::after {

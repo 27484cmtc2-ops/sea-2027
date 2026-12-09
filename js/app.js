@@ -13,6 +13,11 @@ import { initPanels } from './panels.js';
 import { countdown, bookings } from './trip-stats.js';
 import { initCountries, countries } from './countries.js';
 import { initSheetApi, testConnection } from './sheet-api.js';
+import { startMoney } from './money-store.js';
+import * as planner from './planner.js';
+import * as money from './money.js';
+import { initQuickAdd, openQuickAdd } from './quickadd.js';
+import { closeModal } from './ui.js';
 
 const $ = s => document.querySelector(s);
 const isWide = () => matchMedia('(min-width: 768px)').matches;
@@ -76,15 +81,7 @@ async function start() {
   const routeDot = startRouteDot(map, legLines);
   try { localStorage.removeItem('route-dot'); } catch {} // old on/off setting, no longer used
 
-  // ── Budget strip on/off (e.g. to hide the money when showing the map to people) ──
-  const moneyToggle = $('#money-toggle');
-  try { moneyToggle.checked = localStorage.getItem('show-money') !== 'off'; } catch {}
-  const applyMoney = () => document.body.classList.toggle('hide-money', !moneyToggle.checked);
-  applyMoney();
-  moneyToggle.onchange = () => {
-    applyMoney();
-    try { localStorage.setItem('show-money', moneyToggle.checked ? 'on' : 'off'); } catch {}
-  };
+  try { localStorage.removeItem('show-money'); } catch {} // old "budget on the main screen" setting (the strip is in Money now)
 
   // ── Play route (the ▶ button) ──
   initTour({
@@ -224,6 +221,27 @@ async function start() {
       testing = false;
     }
   };
+
+  // ── Tabs: Map | Planner | Money ──
+  initQuickAdd(trip);
+  planner.initPlanner(trip);
+  money.initMoney(trip);
+  startMoney(); // reads the sheet, sends anything waiting, gets today's exchange rates
+  let firstPlanner = true;
+  const showTab = name => {
+    document.querySelectorAll('#tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+    $('#planner-screen').hidden = name !== 'planner';
+    $('#money-screen').hidden = name !== 'money';
+    $('#fab').hidden = name === 'map';
+    document.body.dataset.tab = name;
+    closeModal();
+    if (name !== 'map') closeCard();
+    if (name === 'planner') { planner.render(); if (firstPlanner) { firstPlanner = false; planner.scrollToToday(); } }
+    if (name === 'money') money.render();
+  };
+  document.querySelectorAll('#tabbar [data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  $('#fab').onclick = openQuickAdd;
+  showTab('map');
 
   // ── Lock this phone again (it will ask for the passphrase next time) ──
   $('#forget-btn').onclick = () => { forgetKey(); location.reload(); };

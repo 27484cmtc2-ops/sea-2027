@@ -91,11 +91,10 @@ export function initTimeline(trip, { onWhere, onSettle, onOpen }) {
   $('#today-btn').onclick = () => goToday(true);
   goToday(false);
 
-  renderBudget(trip.budget);
 }
 
 // Budget strip: spent so far vs. the monthly goal (whole-trip budget), with the plan.
-function renderBudget(b) {
+export function renderBudget(b) {
   const scale = Math.max(b.tripBudgetCad, b.plannedTotalCad, b.spentCad);
   const over = b.plannedTotalCad - b.tripBudgetCad;
   const planPerMonth = b.plannedTotalCad / b.tripBudgetCad * b.goalPerMonthCad;
