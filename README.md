@@ -37,6 +37,8 @@ The trip details are locked with a passphrase, so this public repo and website s
 | `js/tour.js` | "Play route": the ▶ button's guided tour, stop by stop. |
 | `js/timeline.js` | Date slider ("Where are we on…"), Today button, budget strip. |
 | `js/data-source.js` | Loads and unlocks the trip (plus Google Sheet overrides, optional). |
+| `js/sheet-api.js` | Private read/add/delete connection to the Google Sheet (see below). |
+| `tools/apps-script/Code.gs` | The Apps Script that sits in the sheet and answers the app. |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Makes it installable and work offline. |
 | `vendor/leaflet/` | Leaflet 1.9.4, stored locally so it works offline. |
 
@@ -123,10 +125,34 @@ Open it from the home-screen icon on Wi-Fi, enter the passphrase, then (layers b
 offline**. On iPhone the home-screen app has its own storage, separate from Safari, so unlock and save the
 maps from the home-screen app.
 
-## Google Sheet (optional)
+## Google Sheet connection (private)
+
+The app can read and add rows in the trip's Google Sheet (Expenses, Cash wallet, Exchange rates,
+Planner settings) **without publishing the sheet**. It talks to a small Apps Script bound to the sheet,
+and the script refuses every request that lacks a long random token.
+
+1. Open the sheet → **Extensions → Apps Script**, paste `tools/apps-script/Code.gs`, save.
+2. Run **makeToken** once (allow the permissions). The log shows the token.
+3. **Deploy → New deployment → Web app**, Execute as **Me**, Who has access **Anyone**. Copy the `/exec` URL.
+4. Add both to the locked data, never to `config.js`:
+   `"sheetApi": { "url": "https://script.google.com/macros/s/…/exec", "token": "…" }` in `private/trip.json`,
+   then lock and upload as usual.
+5. Layers menu → **Test sheet connection**. It reads Expenses, adds a test row and deletes it again.
+
+Rules the script follows: cells are matched by header name, formula columns are never written
+(Expenses: Days in planner, CAD per day; Cash wallet: Rate), the next row goes after the last row with
+anything typed in it, deleting moves the rows below up (whole rows are never deleted, so the
+ARRAYFORMULAs in row 2 and the Cash wallet summary table in L:O stay put), and writes are locked so two
+phones can't collide. Budget and Route can't be touched. After editing the script, deploy a **new
+version** (Manage deployments → ✎ → New version) or the old code keeps running.
+
+In the app: `js/sheet-api.js` → `readTab(tab)`, `appendRow(tab, row)`, `deleteRow(tab, entryId)`.
+
+## Google Sheet overrides (optional, public)
+
 
 In `js/config.js` set `DATA_SOURCE.type` to `'sheet-csv'` and paste the sheet's
-**File → Share → Publish to web → CSV** link into `sheetCsvUrl`. The sheet updates these columns for each
+**File → Share → Publish to web → CSV** link into `sheetCsvUrl`. Don't use this for spending: use the private connection above. The sheet updates these columns for each
 stop: `id` (must match `trip.json`), `status`, `title`, `start`, `end`, `nights`, `costCad`. Empty cells
 are ignored. The published sheet is **not** locked, so leave out anything private.
 
