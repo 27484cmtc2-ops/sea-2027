@@ -69,7 +69,9 @@ What's in `trip.json`:
   `"plannedTotalCad"` is the whole plan; the strip shows how far it is over or under the monthly goal.
 
 If the lock script stops with a JSON error, paste the file into a JSON checker to find the comma or quote.
-After changing code (not data), bump `VERSION` at the top of `sw.js` so phones refresh.
+After changing code (not data), bump `VERSION` at the top of `sw.js` so phones refresh. The app checks for a
+new version when it opens and whenever it comes back to the front, then reloads itself once. The layers menu
+shows which version a phone is running (at the bottom).
 
 ## The date slider
 
