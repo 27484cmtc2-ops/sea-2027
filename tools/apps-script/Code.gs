@@ -19,6 +19,12 @@
  * (Same URL; without a new version the old code keeps running.)
  * NEW TOKEN: run makeToken again, then update sheetApi.token in the trip data.
  *
+ * WITH CLASP instead of pasting: push this file plus a second file with one line,
+ *   var SECRET_TOKEN = '…';
+ * and an appsscript.json with "oauthScopes": ["https://www.googleapis.com/auth/spreadsheets.currentonly"]
+ * (this script can then open only the sheet it's in) and "webapp": { "executeAs": "USER_DEPLOYING",
+ * "access": "ANYONE_ANONYMOUS" }. Keep both extra files out of the public repo.
+ *
  * REQUESTS: POST, body = JSON text (sent as text/plain, so browsers skip the CORS check):
  *   { "token": "…", "action": "read",   "tab": "Expenses" }
  *   { "token": "…", "action": "append", "tab": "Expenses", "row": { "What": "Lunch", "Amount (CAD)": 12 } }
@@ -46,7 +52,7 @@ function doPost(e) {
   try { req = JSON.parse((e && e.postData && e.postData.contents) || ''); }
   catch (err) { return json_({ ok: false, error: 'bad-request', message: 'The request was not JSON.' }); }
 
-  var token = PropertiesService.getScriptProperties().getProperty('TOKEN');
+  var token = token_();
   if (!token) return json_({ ok: false, error: 'no-token-set', message: 'Run makeToken in the script first.' });
   if (!req || req.token !== token) return json_({ ok: false, error: 'bad-token', message: 'Wrong or missing token.' });
 
@@ -152,10 +158,41 @@ function append_(tabName, spec, row) {
   var entryId = row['Entry ID'] || (idCol >= 0 ? nextId_(spec.idPrefix || 'X', values, idCol) : '');
   if (idCol >= 0) row['Entry ID'] = entryId;
 
-  Object.keys(row).forEach(function (k) {
-    L.sh.getRange(target, L.headers.indexOf(k) + 1).setValue(cellValue_(row[k]));
-  });
+  // Dropdown columns: check every value first, so a wrong one writes nothing at all.
+  var bad = checkDropdowns_(L, target, row);
+  if (bad.length) return { ok: false, error: 'invalid-value', message: bad.join(' ') };
+
+  var written = [];
+  try {
+    Object.keys(row).forEach(function (k) {
+      var col = L.headers.indexOf(k) + 1;
+      L.sh.getRange(target, col).setValue(cellValue_(row[k]));
+      written.push(col);
+    });
+    SpreadsheetApp.flush(); // the sheet only checks some rules here, so errors must surface inside this try
+  } catch (err) {
+    written.forEach(function (col) { L.sh.getRange(target, col).clearContent(); }); // no half rows
+    throw err;
+  }
   return { ok: true, tab: tabName, row: target, entryId: entryId };
+}
+
+// A column with a strict dropdown ("Reject the input") only takes values from its list.
+function checkDropdowns_(L, target, row) {
+  var bad = [];
+  Object.keys(row).forEach(function (k) {
+    var v = row[k];
+    if (v === '' || v === null || v === undefined) return;
+    var rule = L.sh.getRange(target, L.headers.indexOf(k) + 1).getDataValidation();
+    if (!rule || rule.getAllowInvalid()) return;
+    var type = String(rule.getCriteriaType()), vals = rule.getCriteriaValues(), allowed = null;
+    if (type === 'VALUE_IN_LIST') allowed = vals[0];
+    else if (type === 'VALUE_IN_RANGE') allowed = [].concat.apply([], vals[0].getValues());
+    if (!allowed) return;
+    allowed = allowed.map(function (a) { return String(a).trim(); }).filter(function (a) { return a !== ''; });
+    if (allowed.indexOf(String(v).trim()) < 0) bad.push('"' + k + '" must be one of: ' + allowed.join(', ') + '.');
+  });
+  return bad;
 }
 
 // E0001 → E0002 …, following the IDs already in the tab.
@@ -204,6 +241,14 @@ function delete_(tabName, spec, entryId) {
 // ── helpers ─────────────────────────────────────────────────
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// The token: the TOKEN script property (made by makeToken), or else SECRET_TOKEN from a second script file
+// (used when the script is uploaded with clasp; that file is kept out of the public repo).
+function token_() {
+  var t = PropertiesService.getScriptProperties().getProperty('TOKEN');
+  if (t) return t;
+  return typeof SECRET_TOKEN === 'string' && SECRET_TOKEN.length >= 32 ? SECRET_TOKEN : null;
 }
 
 // Run once from the editor (see SETUP). Makes a new random token and saves it.
