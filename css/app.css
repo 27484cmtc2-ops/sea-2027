@@ -75,6 +75,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .wide-btn { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--mango); background: rgba(255,138,61,.12); color: var(--mango); font-weight: 600; }
 .wide-btn:disabled { opacity: .4; }
 .pop-note { margin: 8px 2px 0; font-size: 12.5px; }
+.pop-note.ok { color: #7ee081; }
+.pop-note.bad { color: #ff8b8b; }
 .muted { color: var(--muted); }
 
 /* ── Legend, bottom left ─────────────────────────────────── */
