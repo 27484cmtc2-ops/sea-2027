@@ -141,15 +141,18 @@ The bar at the bottom switches between three screens. **Map** is the map above.
 
 **Planner** is a month calendar of the whole trip. Each day is coloured by country and travel days have a
 small vehicle icon. Each day shows what it costs: **green** at or under the daily target, **red** over.
-The target is "Daily target (CAD, for two)" in the sheet's Planner settings tab. Tap a day to see where
+The target is "Daily target (CAD, for two)" in the sheet's Planner settings tab: the trip budget minus
+the planned long-haul flights, regional flights, travel insurance and visas, divided by the days. It covers
+stays, food and daily spending, local transport, activities and entry fees, and SIM cards, laundry and other. Tap a day to see where
 you sleep, the transport that day and that day's spending.
-- Only Expenses rows with "Show in daily planner" = Yes count (long-haul flights, insurance and visas don't).
+- Only Expenses rows with "Show in daily planner" = Yes count. Long-haul and regional flights, travel
+  insurance and visas are "No": they're tracked only in Money → Budget.
 - A cost is spread over the days it's used: "CAD per day" from Use from to Use until (one day if there's
   no Use until). So a stay shows on each night, not on the day it was paid.
 
 **"+" (Planner and Money)** adds an expense: amount first, the currency of the country you're in that day,
 a category, Card or Cash, an optional note. It's saved in Expenses with Status Paid, today's date, Use
-from = today, and "Amount (CAD)" as a formula (local amount × rate). The first time, the phone asks who's
+from = today, "Show in daily planner" = Yes (No for regional flights), and "Amount (CAD)" as a formula (local amount × rate). The first time, the phone asks who's
 using it; that name goes in "Added by".
 
 **Exchange rates** are fetched once a day when online (open.er-api.com, backup: fawazahmed0's

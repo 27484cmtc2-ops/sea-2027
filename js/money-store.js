@@ -26,6 +26,11 @@ export function currencies() {
   const list = sheetRows('Exchange rates').map(r => String(r.Currency || '').trim()).filter(Boolean);
   return [...new Set([...list, HOME_CURRENCY])];
 }
+// What the daily planner and the daily target cover; everything else (flights, insurance, visas) is
+// tracked only in Money → Budget. New entries in these categories get "Show in daily planner" = No.
+export const NOT_IN_PLANNER = ['Long-haul flights', 'Regional flights', 'Travel insurance', 'Visas'];
+export const inPlanner = category => !NOT_IN_PLANNER.includes(String(category || '').trim());
+export const DAILY_COVERS = 'stays, food and daily spending, local transport, activities and entry fees, and SIM cards, laundry and other';
 export const CATEGORIES = ['Accommodation', 'Food and daily spending', 'Transport', 'Regional flights',
   'Activities and entry fees', 'SIM cards, laundry, other'];
 // Free daily rates (both include every currency we need, VND too). The first is used; the second if it's down.
