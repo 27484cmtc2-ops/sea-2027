@@ -62,9 +62,10 @@ function renderBudgetView() {
 
   // The strip, with the sheet's live numbers (the trip data's numbers if the sheet's top lines are missing).
   const b = trip.budget || {};
+  const tripBudget = M.budgetValue('Trip budget') || b.tripBudgetCad || planned;
   renderBudget({
     spentCad: actual, plannedTotalCad: planned,
-    tripBudgetCad: M.budgetValue('Trip budget') || b.tripBudgetCad || planned,
+    tripBudgetCad: tripBudget,
     goalPerMonthCad: M.budgetValue('Monthly budget') || b.goalPerMonthCad || 0,
     tripDays: M.budgetValue('Trip length') || b.tripDays || 0,
     paidNote: ''
@@ -84,9 +85,11 @@ function renderBudgetView() {
       <p class="small muted">Day ${pace.days}: spent ${cad(pace.spent)} vs. target ${cad(pace.target)} (${cad(target)} a day). Same days as the Planner.</p>`;
   }
 
-  const saved = M.savedSoFar();
-  if (saved !== null) paceHtml += `<div class="big-line"><span>${saved >= 0 ? 'Saved so far' : 'Over plan by'}</span><b class="${saved >= 0 ? 'pace-ok' : 'pace-over'}">${cad(Math.abs(saved))}</b></div>
-      <p class="small muted">${saved >= 0 ? 'Set aside, not for daily spending: savings on flights and stays land here, the daily target stays the same.' : 'The plan costs more than the trip budget at this daily target.'}</p>`;
+  // Left over = trip budget − everything planned (the Budget tab's own numbers), with the sum shown.
+  const leftOver = Math.round(tripBudget) - Math.round(planned);
+  if (planned) paceHtml += `<div class="big-line"><span>${leftOver >= 0 ? 'Left over' : 'Over budget by'}</span><b class="${leftOver >= 0 ? 'pace-ok' : 'pace-over'}">${cad(Math.abs(leftOver))}</b></div>
+      <p class="small muted">${cad(tripBudget)} trip budget − ${cad(planned)} planned = ${leftOver < 0 ? '−' : ''}${cad(Math.abs(leftOver))}.
+      ${leftOver >= 0 ? 'Not planned for anything yet, and not for daily spending.' : 'The plan costs more than the trip budget.'}</p>`;
 
   const { paid, unpaid } = M.paidSplit();
   const sum = paid + unpaid || 1;
