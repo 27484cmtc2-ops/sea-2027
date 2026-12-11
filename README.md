@@ -141,10 +141,10 @@ The bar at the bottom switches between three screens. **Map** is the map above.
 
 **Planner** is a month calendar of the whole trip. Each day is coloured by country and travel days have a
 small vehicle icon. Each day shows what it costs: **green** at or under the daily target, **red** over.
-The target is "Daily target (CAD, for two)" in the sheet's Planner settings tab, a fixed number you choose.
-"Saved so far" below it is the ground budget (trip budget minus the planned long-haul flights, regional
-flights, travel insurance and visas) minus the target × days: savings land there instead of raising the
-daily number. Money → Budget shows it under ahead/behind. The target covers
+The target is "Daily target (CAD, for two)" in the sheet's Planner settings tab, a fixed number you choose:
+savings don't raise it. "Left over" below it is the trip budget minus everything planned (Budget tab),
+shown as a sum, e.g. "$20,000 trip budget − $19,000 planned = $1,000". Money → Budget shows the same
+sum under ahead/behind. The target covers
 stays, food and daily spending, local transport, activities and entry fees, and SIM cards, laundry and other. Tap a day to see where
 you sleep, the transport that day and that day's spending.
 - Only Expenses rows with "Show in daily planner" = Yes count. Long-haul and regional flights, travel
@@ -168,7 +168,7 @@ twice can't make two rows (each entry carries its own Entry ID). If the sheet re
 name that's not on a dropdown list), it stays on the phone marked "not saved": tap the pill to try again
 or remove it.
 
-**Money → Budget:** the budget strip, ahead/behind the daily target so far (same days as the Planner), saved so far,
+**Money → Budget:** the budget strip, ahead/behind the daily target so far (same days as the Planner), left over,
 paid vs not paid yet, and each category's planned / actual / left from the Budget tab (header in row 10).
 Entries still waiting to sync are already counted.
 
