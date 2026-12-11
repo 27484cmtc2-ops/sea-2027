@@ -140,6 +140,11 @@ export function dailyTarget() {
   const row = sheetRows('Planner settings').find(r => /^daily target/i.test(String(r.Setting || '')));
   return row ? num(row.Value) : 0;
 }
+// Money left over above the daily target (Planner settings "Saved so far…"); null if the sheet has no such row.
+export function savedSoFar() {
+  const row = sheetRows('Planner settings').find(r => /^saved so far/i.test(String(r.Setting || '')));
+  return row && row.Value !== '' ? num(row.Value) : null;
+}
 
 // ── Writing (through the queue) ──
 export function add(tab, row, keyName = 'Entry ID') {

@@ -84,6 +84,10 @@ function renderBudgetView() {
       <p class="small muted">Day ${pace.days}: spent ${cad(pace.spent)} vs. target ${cad(pace.target)} (${cad(target)} a day). Same days as the Planner.</p>`;
   }
 
+  const saved = M.savedSoFar();
+  if (saved !== null) paceHtml += `<div class="big-line"><span>${saved >= 0 ? 'Saved so far' : 'Over plan by'}</span><b class="${saved >= 0 ? 'pace-ok' : 'pace-over'}">${cad(Math.abs(saved))}</b></div>
+      <p class="small muted">${saved >= 0 ? 'Set aside, not for daily spending: savings on flights and stays land here, the daily target stays the same.' : 'The plan costs more than the trip budget at this daily target.'}</p>`;
+
   const { paid, unpaid } = M.paidSplit();
   const sum = paid + unpaid || 1;
   const left = r => num(r['Planned (CAD)']) - num(r['Actual (CAD)']) - (pending[r.Category] || 0);
