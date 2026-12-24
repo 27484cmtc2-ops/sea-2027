@@ -90,6 +90,7 @@ vehicle only travels the route while ▶ Play route runs. (The budget strip is i
 
 **More map:** swipe the date panel down (or tap its little handle) and the legend left (or tap its ‹) to hide
 them. A small tab stays at the edge: tap it or swipe it back to bring the panel back. Each phone remembers.
+The legend starts hidden. The map opens on the stops; the **Trip** button shows the flights from home too.
 
 **Country colours:** each country gets its own colour (pins, date slider, legend), handed out
 from `COUNTRY_PALETTE` in `js/config.js` in trip order. To choose them, add `"countryColors": { "<country>": "#hex" }`
@@ -103,6 +104,11 @@ visa days per country and every to-do in one list.
 - **Visa days:** back-to-back stops in one country count as one entry, arrival day = day 1. The limits are in
   `"visas"` in `trip.json` (e.g. `"<country>": { "days": 30, "how": "…" }`). Rules change, so recheck them
   before booking. Orange = 3 or fewer spare days, red = over the limit.
+- **Next up:** the line under the title shows the next to-do that has a date (and how many more share it). Tap it
+  for the whole list, which is in date order. Give a to-do a date with the stop's optional `"dates"`:
+  `"dates": [{ "todo": "Book the", "by": "2030-01-31", "short": "Book the hotel" }]`. `todo` is how the to-do starts,
+  `short` is what the line shows, and `"from"` is for things that can't be done earlier (e.g. an arrival card).
+  Ticking it moves on to the next. A missed one stays for a week (after anything due in the next 7 days), then only the list shows it.
 - **To-dos:** tap a box to tick it. Ticks are saved on that phone only (each phone keeps its own). Changing
   a to-do's wording in `trip.json` un-ticks it.
 
