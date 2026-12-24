@@ -175,7 +175,9 @@ name that's not on a dropdown list), it stays on the phone marked "not saved": t
 or remove it.
 
 **Money → Budget:** the budget strip, ahead/behind the daily target so far (same days as the Planner), left over,
-paid vs not paid yet, and each category's planned / actual / left from the Budget tab (header in row 10).
+and what's paid, not paid yet (booked, charged later) and left, for the whole trip and per category. Planned and
+left come from the Budget tab (header in row 10); an entry's Status in Expenses decides if it's paid. Tap a
+category to see its entries.
 Entries still waiting to sync are already counted.
 
 **Money → Wallet** (cash, no itemizing):
