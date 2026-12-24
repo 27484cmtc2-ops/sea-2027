@@ -17,7 +17,12 @@ const ITERATIONS = 600000;
 const b64 = buf => Buffer.from(buf).toString('base64');
 
 const trip = await readFile('private/trip.json', 'utf8');
-JSON.parse(trip); // stop here if the JSON has a typo
+const parsed = JSON.parse(trip); // stop here if the JSON has a typo
+// Every dated to-do must still match one of its stop's to-dos, or it would silently go missing.
+for (const s of parsed.stops || []) for (const d of s.dates || []) {
+  if (![d.by, d.from ?? d.by].every(x => /^\d{4}-\d{2}-\d{2}$/.test(x))) throw new Error(`${s.id}: "${d.todo}" needs dates like 2030-01-31.`);
+  if ((s.todo || []).filter(t => t.startsWith(d.todo)).length !== 1) throw new Error(`${s.id}: "${d.todo}" should match exactly one to-do. Fix or remove it in "dates".`);
+}
 const passphrase = (await readFile('private/passphrase.txt', 'utf8')).trim();
 if (passphrase.length < 12) throw new Error('Passphrase is too short (12+ characters).');
 

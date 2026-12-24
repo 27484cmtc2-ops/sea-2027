@@ -1,5 +1,5 @@
 // The city card: a bottom sheet on phones, a side panel on wider screens.
-import { visaStayFor, isDone, setDone } from './trip-stats.js';
+import { visaStayFor, isDone, setDone, dueFor } from './trip-stats.js';
 
 const sheet = document.getElementById('sheet');
 const body = sheet.querySelector('.sheet-body');
@@ -183,8 +183,12 @@ export function todoList(items, { showStop = false } = {}) {
   return `<ul class="checks">${items.map(({ stop, text }) => `
     <li><label class="check${isDone(stop, text) ? ' done' : ''}">
       <input type="checkbox" data-stop="${esc(stop.id)}" data-text="${esc(text)}"${isDone(stop, text) ? ' checked' : ''}>
-      <span>${esc(text)}${showStop ? `<small>${stop.flag || ''} ${esc(stop.city)}</small>` : ''}</span>
+      <span>${esc(text)}${showStop ? `<small>${stop.flag || ''} ${esc(stop.city)}${dueHtml(stop, text)}</small>` : ''}</span>
     </label></li>`).join('')}</ul>`;
+}
+function dueHtml(stop, text) {
+  const due = !isDone(stop, text) && dueFor(stop, text);
+  return due ? ` · <b class="due${due.days <= 7 ? ' soon' : ''}">${esc(due.label)}</b>` : '';
 }
 export function wireTodos(root, after) {
   root.querySelectorAll('.checks input').forEach(box => (box.onchange = () => {

@@ -102,7 +102,7 @@ function parseCsv(text) {
 function normalise(trip) {
   trip.stops.forEach(s => {
     s.pin = s.pin || s.id;
-    s.stay = s.stay || []; s.notes = s.notes || []; s.todo = s.todo || [];
+    s.stay = s.stay || []; s.notes = s.notes || []; s.todo = s.todo || []; s.dates = s.dates || [];
   });
   trip.stops.sort((a, b) => a.order - b.order);
   // Stops are numbered by place: several stays in one city (same pin) share one number.
