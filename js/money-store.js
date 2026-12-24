@@ -247,13 +247,28 @@ export function dayCosts() {
 }
 
 // ── Money tab: budget numbers ──
+const isUnpaid = r => /not paid/i.test(r.Status || '');
 export function paidSplit() {
   let paid = 0, unpaid = 0;
   for (const r of expenses()) {
     const a = num(r['Amount (CAD)']);
-    if (/not paid/i.test(r.Status || '')) unpaid += a; else paid += a;
+    if (isUnpaid(r)) unpaid += a; else paid += a;
   }
   return { paid, unpaid };
+}
+
+// Each category's entries, in the order they're used, and how much of them isn't paid yet.
+export function paidByCategory() {
+  const out = {};
+  for (const r of expenses()) {
+    const name = String(r.Category || '').trim(), amount = num(r['Amount (CAD)']);
+    if (!name || !amount) continue;
+    const c = out[name] ||= { unpaid: 0, items: [] }, unpaid = isUnpaid(r);
+    if (unpaid) c.unpaid += amount;
+    c.items.push({ what: r.What || name, amount, unpaid, from: String(r['Use from'] || r.Date || '') });
+  }
+  for (const c of Object.values(out)) c.items.sort((a, b) => a.from.localeCompare(b.from));
+  return out;
 }
 
 // Ahead / behind: what the planner days so far cost vs. the daily target × days so far.
