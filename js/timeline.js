@@ -93,7 +93,7 @@ export function initTimeline(trip, { onWhere, onSettle, onOpen }) {
 
 }
 
-// Budget strip: spent so far vs. the monthly goal (whole-trip budget), with the plan.
+// Budget strip: paid or booked so far vs. the monthly goal (whole-trip budget), with the plan.
 export function renderBudget(b) {
   const scale = Math.max(b.tripBudgetCad, b.plannedTotalCad, b.spentCad);
   const over = b.plannedTotalCad - b.tripBudgetCad;
@@ -103,11 +103,11 @@ export function renderBudget(b) {
   $('#budget-goal').style.left = `${b.tripBudgetCad / scale * 100}%`;
   // One short line (fits a phone); the rest shows when tapped.
   $('#budget-text').innerHTML =
-    `<b>${money(b.spentCad)}</b> spent · <em class="${over > 0 ? 'over' : 'under'}">${money(Math.abs(over))} ${over > 0 ? 'over' : 'under'} goal</em>` +
+    `<b>${money(b.spentCad)}</b> paid or booked · <em class="${over > 0 ? 'over' : 'under'}">${money(Math.abs(over))} ${over > 0 ? 'over' : 'under'} goal</em>` +
     `<span class="budget-caret" aria-hidden="true">›</span>`;
   $('#budget-more').innerHTML =
     `Plan <b>${money(b.plannedTotalCad)}</b> · goal <b>${money(b.tripBudgetCad)}</b>.<br>` +
     `Goal: ${money(b.goalPerMonthCad)}/month for two, flights included → ${money(b.tripBudgetCad)} for ${b.tripDays} days. ` +
-    `The plan averages <b>${money(planPerMonth)}/month</b>. ${Math.round(b.spentCad / b.tripBudgetCad * 100)}% of the budget is already paid${b.paidNote ? ` (${b.paidNote})` : ''}.`;
+    `The plan averages <b>${money(planPerMonth)}/month</b>. ${Math.round(b.spentCad / b.tripBudgetCad * 100)}% of the budget is already paid or booked${b.paidNote ? ` (${b.paidNote})` : ''}.`;
   $('#budget').onclick = () => $('#budget').classList.toggle('open');
 }

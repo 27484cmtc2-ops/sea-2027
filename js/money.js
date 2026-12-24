@@ -1,6 +1,6 @@
 // Money tab, with a switch at the top: Budget | Wallet.
-//  • Budget: the budget strip, ahead/behind the daily target so far, paid vs not paid yet, and each
-//    category's planned vs actual vs left (the Budget tab's category table).
+//  • Budget: the budget strip, ahead/behind the daily target so far, and what's paid, not paid yet and
+//    left of the plan, in total and per category (the Budget tab's category table).
 //  • Wallet: cash on hand per currency. "Took out cash" adds a withdrawal; "Count my wallet" (each night)
 //    adds a count, and the cash spent since the last count becomes one Expenses row for the day.
 import * as M from './money-store.js';
@@ -91,31 +91,45 @@ function renderBudgetView() {
       <p class="small muted">${cad(tripBudget)} trip budget − ${cad(planned)} planned = ${leftOver < 0 ? '−' : ''}${cad(Math.abs(leftOver))}.
       ${leftOver >= 0 ? 'Not planned for anything yet, and not for daily spending.' : 'The plan costs more than the trip budget.'}</p>`;
 
-  const { paid, unpaid } = M.paidSplit();
-  const sum = paid + unpaid || 1;
-  const left = r => num(r['Planned (CAD)']) - num(r['Actual (CAD)']) - (pending[r.Category] || 0);
+  // Paid / not paid yet / left, for the whole trip and for each category. "Left" is the sheet's own
+  // Planned − Actual; Actual is split by each entry's Status.
+  const split = M.paidByCategory();
+  const catHtml = r => {
+    const name = String(r.Category).trim(), c = split[name] || { unpaid: 0, items: [] };
+    const got = num(r['Actual (CAD)']) + (pending[r.Category] || 0), p = num(r['Planned (CAD)']);
+    const head = `<span class="cat-top"><b>${esc(name)}${pending[r.Category] ? ' <span class="tag">+ waiting</span>' : ''}</b><span class="muted">${cad(p)} planned</span></span>
+      ${splitHtml(got - c.unpaid, c.unpaid, p)}`;
+    if (!c.items.length) return `<div class="cat">${head}</div>`;
+    return `<details class="cat" data-cat="${esc(name)}"${openCats.has(name) ? ' open' : ''}><summary>${head}</summary>
+      <ul class="hist">${c.items.map(i => `<li><span>${esc(i.what)}<small class="${i.unpaid ? 'due' : 'done'}">${i.unpaid ? 'Not paid yet' : '✓ Paid'}</small></span><b>${cad(i.amount)}</b></li>`).join('')}</ul></details>`;
+  };
+  const unpaid = M.paidSplit().unpaid;
 
   el.innerHTML = `
     <div class="card-box">${paceHtml}</div>
     <div class="card-box">
-      <h3>Paid vs. not paid yet</h3>
-      <div class="split"><i style="width:${paid / sum * 100}%;background:var(--teal)"></i><i style="width:${unpaid / sum * 100}%;background:#ffd27a"></i></div>
-      <div class="big-line small"><span><b style="font-size:16px;color:var(--teal)">${cad(paid)}</b> paid</span><span><b style="font-size:16px;color:#ffd27a">${cad(unpaid)}</b> not paid yet</span></div>
-    </div>
-    <div class="card-box">
-      <h3>By category</h3>
-      <table class="bud-table">
-        <thead><tr><th>Category</th><th>Planned</th><th>Actual</th><th>Left</th></tr></thead>
-        <tbody>${cats.map(r => {
-          const a = num(r['Actual (CAD)']) + (pending[r.Category] || 0), p = num(r['Planned (CAD)']), l = left(r);
-          return `<tr><td>${esc(r.Category)}${pending[r.Category] ? ' <span class="tag">+ waiting</span>' : ''}
-              <span class="bar"><i class="${a > p ? 'over' : ''}" style="width:${Math.min(100, p ? a / p * 100 : 0)}%"></i></span></td>
-            <td>${cad(p)}</td><td>${cad(a)}</td><td class="${l < 0 ? 'neg' : ''}">${cad(l)}</td></tr>`;
-        }).join('')}
-        <tr class="total"><td>Total</td><td>${cad(planned)}</td><td>${cad(actual)}</td><td class="${planned - actual < 0 ? 'neg' : ''}">${cad(planned - actual)}</td></tr>
-        </tbody>
-      </table>
+      <h3>What’s paid so far</h3>
+      <div class="cat total"><span class="cat-top"><b>Whole trip</b><span class="muted">${cad(planned)} planned</span></span>
+        ${splitHtml(actual - unpaid, unpaid, planned)}</div>
+      ${cats.map(catHtml).join('')}
+      <p class="small muted">Not paid yet = booked, charged later. Left = not booked or spent. Tap a category with › to see what’s in it.</p>
     </div>`;
+  el.querySelectorAll('details.cat').forEach(d => d.ontoggle = () => openCats[d.open ? 'add' : 'delete'](d.dataset.cat));
+}
+
+// Categories opened by a tap: kept open when the numbers refresh.
+const openCats = new Set();
+
+// A bar and the same three amounts in words: paid, booked but not paid yet, and left of the plan.
+function splitHtml(paid, unpaid, planned) {
+  const left = planned - paid - unpaid, all = Math.max(planned, paid + unpaid) || 1;
+  const words = [
+    Math.round(paid) && `<b class="done">${cad(paid)}</b> paid`,
+    Math.round(unpaid) && `<b class="due">${cad(unpaid)}</b> not paid yet`,
+    Math.round(left) < 0 ? `<b class="neg">${cad(-left)}</b> over` : `<b>${cad(left)}</b> left`
+  ].filter(Boolean);
+  return `<span class="split"><i class="paid" style="width:${paid / all * 100}%"></i><i class="unpaid" style="width:${unpaid / all * 100}%"></i></span>
+    <span class="cat-nums">${words.map(w => `<span>${w}</span>`).join('')}</span>`;
 }
 
 // ── Wallet ──────────────────────────────────────────────────
