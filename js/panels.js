@@ -11,18 +11,19 @@ export function initPanels({ onChange = () => {} } = {}) {
   });
   setupPanel({
     el: $('.legend'), tab: $('#legend-tab'), grip: $('#legend-grip'),
-    cls: 'legend-hidden', store: 'legend', axis: 'x', dir: -1, onChange
+    cls: 'legend-hidden', store: 'legend', axis: 'x', dir: -1, onChange,
+    startHidden: true // until someone opens it on this phone: more room for the map
   });
 }
 
-function setupPanel({ el, tab, grip, cls, store, axis, dir, onChange }) {
+function setupPanel({ el, tab, grip, cls, store, axis, dir, onChange, startHidden = false }) {
   const key = 'hide-' + store;
   const set = hidden => {
     document.body.classList.toggle(cls, hidden);
     try { localStorage.setItem(key, hidden ? '1' : ''); } catch {}
     onChange();
   };
-  let saved = false; try { saved = !!localStorage.getItem(key); } catch {}
+  let saved = startHidden; try { const v = localStorage.getItem(key); if (v !== null) saved = !!v; } catch {}
   document.body.classList.toggle(cls, saved);
 
   grip.addEventListener('click', e => { e.stopPropagation(); set(true); });

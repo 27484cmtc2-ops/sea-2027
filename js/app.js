@@ -10,7 +10,7 @@ import { initCard, openCard, closeCard, indexOfStop } from './card.js';
 import { planTiles, saveTiles, cancelSave } from './offline-maps.js';
 import { initOverview, openOverview } from './overview.js';
 import { initPanels } from './panels.js';
-import { countdown, bookings } from './trip-stats.js';
+import { countdown, bookings, nextUp } from './trip-stats.js';
 import { initCountries, countries } from './countries.js';
 import { initSheetApi, testConnection } from './sheet-api.js';
 import { startMoney } from './money-store.js';
@@ -33,7 +33,7 @@ async function start() {
   // (When the dock is swiped away, only its small tab is left at the bottom.)
   const dock = $('#dock');
   const dockHidden = () => document.body.classList.contains('dock-hidden');
-  const dockCover = () => dockHidden() ? 50 : dock.offsetHeight + 30;
+  const dockCover = () => $('#tabbar').offsetHeight + (dockHidden() ? 50 : dock.offsetHeight + 30); // the dock sits above the tab bar
   const setDockH = () => document.documentElement.style.setProperty('--dock-h', (dockHidden() ? 0 : dock.offsetHeight) + 'px');
   new ResizeObserver(setDockH).observe(dock);
   initPanels({ onChange: setDockH });
@@ -54,8 +54,10 @@ async function start() {
     openCard(indexOfStop(pin.stops[0].id));
   });
 
-  // First view: the whole trip, centred on the Pacific.
-  fitTrip(false);
+  // First view: the stops, close enough to tell them apart (the Trip button shows the flights from home too).
+  renderTitle(trip);
+  renderNextUp(trip); // before fitting, so the map leaves room for it
+  fitAsia(false);
 
   initCard(trip, {
     onSelect(entry) {
@@ -103,27 +105,39 @@ async function start() {
   const chip = $('.title-chip');
   chip.onclick = () => { hideHint(); openOverview(); };
   chip.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chip.onclick(); } };
-  renderTitle(trip);
   addEventListener('online', () => renderTitle(trip));
   addEventListener('offline', () => renderTitle(trip));
+
+  // ── "Next up": the next to-do with a date; tap for the whole list ──
+  $('#next-up').onclick = () => { hideHint(); openOverview({ toTodos: true }); };
+  document.addEventListener('todos-changed', () => renderNextUp(trip));
+  // Phones keep the app in the background for days: bring the dates up to date when it comes back.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { renderTitle(trip); renderNextUp(trip); }
+  });
 
   // ── Buttons ──
   $('#zoom-in').onclick = () => map.zoomIn();
   $('#zoom-out').onclick = () => map.zoomOut();
-  $('#fit-asia').onclick = () => map.flyToBounds(ASIA_BOUNDS, { ...padding(), duration: 0.9 });
+  $('#fit-asia').onclick = () => fitAsia(true);
   $('#fit-trip').onclick = () => fitTrip(true);
 
-  function fitTrip(animate) {
+  function fitTo(bounds, animate) {
     const opts = { ...padding(), animate };
-    animate ? map.flyToBounds(tripBounds, { ...opts, duration: 0.9 }) : map.fitBounds(tripBounds, opts);
+    animate ? map.flyToBounds(bounds, { ...opts, duration: 0.9 }) : map.fitBounds(bounds, opts);
   }
+  function fitTrip(animate) { fitTo(tripBounds, animate); }
+  function fitAsia(animate) { fitTo(ASIA_BOUNDS, animate); }
+
+  // Where the title chip and "Next up" end, from the top of the screen.
+  function topCover() { return $('.top-left').getBoundingClientRect().bottom; }
 
   // How much of the bottom of the screen is covered (card on phones, else the date dock).
   function bottomCover() {
     const open = document.body.classList.contains('card-open');
     if (open && !isWide()) return $('#sheet').offsetHeight;
     if (document.body.classList.contains('touring')) return $('#tour').offsetHeight + 30;
-    return isWide() ? 0 : dockCover();
+    return isWide() ? $('#tabbar').offsetHeight : dockCover();
   }
 
   // Leave room for the title chip, buttons, the dock and (if open) the card.
@@ -131,7 +145,7 @@ async function start() {
     const open = document.body.classList.contains('card-open');
     const panelW = open && isWide() ? $('#sheet').offsetWidth : 0;
     // Extra room on the right for the home label and the buttons.
-    return { paddingTopLeft: [24, isWide() ? 90 : 110], paddingBottomRight: [70 + panelW + (isWide() ? 70 : 0), 30 + bottomCover()] };
+    return { paddingTopLeft: [24, isWide() ? 90 : topCover() + 24], paddingBottomRight: [70 + panelW + (isWide() ? 70 : 0), 20 + bottomCover()] };
   }
 
   // If a pin is hidden behind the card/dock, slide the map so it's in view.
@@ -141,7 +155,7 @@ async function start() {
       const open = document.body.classList.contains('card-open');
       const visible = isWide()
         ? { x0: 0, x1: size.x - (open ? $('#sheet').offsetWidth : 0), y0: 90, y1: size.y - (open ? 0 : dockCover()) }
-        : { x0: 0, x1: size.x, y0: 100, y1: size.y - bottomCover() };
+        : { x0: 0, x1: size.x, y0: topCover(), y1: size.y - bottomCover() };
       const pt = map.latLngToContainerPoint(latlng);
       const m = 40;
       if (pt.x > visible.x0 + m && pt.x < visible.x1 - m && pt.y > visible.y0 + m && pt.y < visible.y1 - m) return;
@@ -264,6 +278,16 @@ function renderTitle(trip) {
   document.title = t.title;
   const booked = b.booked < b.total ? ` · ${b.booked} of ${b.total} stays booked` : ' · all booked';
   $('#title-sub').innerHTML = `${esc(t.travellers)} · <b>${c.text}</b>${booked}${navigator.onLine ? '' : ' · <span class="offline">offline</span>'} <span class="chip-more">›</span>`;
+}
+
+// "Next up · by Jan 31 · 5 more" / "<the to-do, in short>". Hidden when nothing with a date is left.
+function renderNextUp(trip) {
+  const n = nextUp(trip), el = $('#next-up');
+  el.hidden = !n;
+  if (!n) return;
+  el.classList.toggle('soon', n.due.days <= 7);
+  $('#next-when').textContent = `Next up · ${n.due.label}${n.others ? ` · ${n.others} more` : ''}`;
+  $('#next-what').textContent = n.due.short;
 }
 
 // The lock screen. Resolves with the typed passphrase; `message` shows after a wrong try.

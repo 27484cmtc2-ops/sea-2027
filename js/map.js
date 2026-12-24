@@ -363,7 +363,8 @@ export function markHere(pins, key) {
 }
 
 // Hide labels that would overlap when zoomed out. Home and stops marked alwaysLabel
-// (and the selected stop) always win; the rest go in travel order.
+// (and the selected stop) always win; the rest go in travel order. A label sits to the right of its
+// pin, or to the left if something is in the way on the right.
 function updateLabels() {
   if (!S) return;
   const isHere = v => v.key === hereKey;
@@ -372,7 +373,7 @@ function updateLabels() {
     return { p: v, label: el?.querySelector('.pin-label'), dot: el?.querySelector('.pin') };
   }).filter(i => i.label);
 
-  items.forEach(i => i.label.classList.remove('hidden'));
+  items.forEach(i => i.label.classList.remove('hidden', 'left'));
   items.forEach(i => { i.r = i.label.getBoundingClientRect(); i.d = i.dot.getBoundingClientRect(); });
 
   const rank = i => (i.p.key === lastSelected ? -3 : isHere(i.p) ? -2 : i.p.always ? -1 : i.p.order);
@@ -381,9 +382,17 @@ function updateLabels() {
 
   for (const i of [...items].sort((a, b) => rank(a) - rank(b))) {
     const must = i.p.always || i.p.key === lastSelected || isHere(i.p);
-    const clash = placed.some(r => hit(i.r, r)) ||
-                  items.some(o => o !== i && hit(i.r, o.d));   // never cover another pin
-    if (clash && !must) i.label.classList.add('hidden');
-    else placed.push(i.r);
+    const clash = r => placed.some(p => hit(r, p)) ||
+                       items.some(o => o !== i && hit(r, o.d));   // never cover another pin
+    if (clash(i.r)) {
+      i.label.classList.add('left');
+      const left = i.label.getBoundingClientRect();
+      if (left.left >= 0 && !clash(left)) i.r = left;
+      else {
+        i.label.classList.remove('left');
+        if (!must) { i.label.classList.add('hidden'); continue; }
+      }
+    }
+    placed.push(i.r);
   }
 }

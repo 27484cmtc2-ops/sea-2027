@@ -1,6 +1,6 @@
 // Trip overview: tap the title chip. Countdown, what's still to book, visa days, all to-dos.
 import { openPanel, isPanel, openCard, indexOfStop, todoList, wireTodos, visaRow, esc, fmt } from './card.js';
-import { countdown, bookings, visaStays, todos, parseDate, today, daysBetween } from './trip-stats.js';
+import { countdown, bookings, visaStays, todos, byDate, parseDate, today, daysBetween } from './trip-stats.js';
 
 let trip, onChanged = () => {};
 
@@ -9,8 +9,12 @@ export function initOverview(t, { onChange } = {}) {
   if (onChange) onChanged = onChange;
 }
 
-export function openOverview() {
-  openPanel(html(), wire);
+// `toTodos` opens it scrolled down to the to-do list.
+export function openOverview({ toTodos = false } = {}) {
+  openPanel(html(), root => {
+    wire(root);
+    if (toTodos) root.scrollTop += root.querySelector('.todo').getBoundingClientRect().top - root.getBoundingClientRect().top;
+  });
 }
 
 function html() {
@@ -20,7 +24,7 @@ function html() {
     : c.phase === 'during' ? `<b>${c.n}</b><small>day of ${c.total}</small>`
     : `<b>✓</b><small>home</small>`;
   const warn = visas.filter(v => v.level === 'over' || v.level === 'tight');
-  const open = td.all.filter(x => !x.done), doneItems = td.all.filter(x => x.done);
+  const open = byDate(td.all.filter(x => !x.done)), doneItems = td.all.filter(x => x.done);
 
   return `
   <header class="card-head">
