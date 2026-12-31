@@ -1,0 +1,5 @@
+# Real trip details and passphrase: never publish
+private/
+
+.claude/
+.DS_Store
