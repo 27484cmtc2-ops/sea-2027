@@ -139,6 +139,7 @@ function renderWallet() {
   const w = M.wallet(people);
   const rows = M.cashRows();
   const missing = rows.filter(r => /withdrawal/i.test(r.Type) && !num(r[CHARGED]));
+  const toAdd = M.cashNotAdded(people);
   const recent = [...rows].sort((a, b) => String(b.Date).localeCompare(String(a.Date)) || num(b._row || 1e9) - num(a._row || 1e9)).slice(0, 12);
 
   el.innerHTML = `
@@ -151,6 +152,10 @@ function renderWallet() {
       <div class="btn-row"><button class="wide-btn" id="w-took">Took out cash</button><button class="ghost-btn" id="w-count">Count my wallet</button></div>
       <p class="small muted">Count what’s left each night: the cash spent that day goes into Expenses as one line (“Cash spent”).</p>
     </div>
+    ${toAdd.length ? `<div class="card-box"><h3>Not in Expenses yet</h3>
+      <p class="small muted">Cash you spent that still needs an exchange rate.</p>
+      <ul class="hist">${toAdd.map(d => `<li><span>${esc(fmtDay(d.date))}<small>${d.parts.map(x => `${esc(x.person)} ${esc(local(x.spent, x.cur))}`).join(' · ')}</small></span>
+        <button class="link-btn" data-cash-day="${esc(d.date)}">Add</button></li>`).join('')}</ul></div>` : ''}
     ${missing.length ? `<div class="card-box"><h3>Add the CAD charged</h3>
       <p class="small muted">From the bank app, fee included. It gives the real ATM rate.</p>
       <ul class="hist">${missing.map(r => `<li><span>${esc(fmtDay(r.Date))} · ${esc(r.Person)}<small>${esc(local(r['Amount (local currency)'], r.Currency))}</small></span>
@@ -161,6 +166,7 @@ function renderWallet() {
 
   $('#w-took', el).onclick = () => askWho(openWithdrawal);
   $('#w-count', el).onclick = () => askWho(openCount);
+  el.querySelectorAll('[data-cash-day]').forEach(b => b.onclick = () => addCashDay(b.dataset.cashDay, 'Added to Expenses.'));
   el.querySelectorAll('[data-charge]').forEach(b => b.onclick = () => openCharged(rows.find(r => r['Entry ID'] === b.dataset.charge)));
 }
 
@@ -229,10 +235,33 @@ function openCount(me) {
       // One count per person, currency and day: counting again today corrects it.
       M.add('Cash wallet', { 'Entry ID': `C-${today.replace(/-/g, '').slice(2)}-${person}-${cur}`, Date: today, Person: person, Type: 'Count',
         Currency: cur, 'Amount (local currency)': v, Note: '' });
-    const row = M.saveDailyCash(today, peopleList());
     closeModal();
     const spent = M.cashSpentOn(today, peopleList()).filter(x => x.person === person && x.spent);
-    toast(spent.length ? `Counted. ${person} spent ${spent.map(x => local(x.spent, x.cur)).join(' + ')} in cash${row ? ' (added to Expenses)' : ''}.` : 'Counted.');
+    addCashDay(today, spent.length ? `Counted. ${person} spent ${spent.map(x => local(x.spent, x.cur)).join(' + ')} in cash (added to Expenses).` : 'Counted.');
+  };
+}
+
+// Puts a day's cash spending in Expenses. If there's no exchange rate, asks for it instead of saving C$0.
+function addCashDay(date, done) {
+  const { missing } = M.saveDailyCash(date, peopleList());
+  if (!missing.length) return toast(done);
+  const p = openModal(`<h2>What’s the exchange rate?</h2>
+    <p class="muted">Your count is saved. This phone has no ${missing.map(esc).join(' or ')} rate yet, so type it to add the cash you spent to Expenses.</p>
+    ${missing.map(c => `<label class="field"><span>1 CAD = how many ${esc(c)}?</span><input data-rate="${esc(c)}" type="text" inputmode="decimal" autocomplete="off"></label>`).join('')}
+    <p class="err" id="cr-err"></p>
+    <button class="wide-btn" id="cr-save">Add to Expenses</button>
+    <p class="small muted">No rate handy? Close this and add it later in Money → Wallet.</p>`);
+  p.querySelector('[data-rate]').focus();
+  $('#cr-save', p).onclick = () => {
+    const typed = {};
+    for (const i of p.querySelectorAll('[data-rate]')) {
+      const n = parse(i.value);
+      if (!(n > 0)) return $('#cr-err', p).textContent = `Type how many ${i.dataset.rate} you get for 1 CAD.`;
+      typed[i.dataset.rate] = 1 / n;
+    }
+    M.saveDailyCash(date, peopleList(), typed);
+    closeModal();
+    toast(done);
   };
 }
 

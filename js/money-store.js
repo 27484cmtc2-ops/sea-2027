@@ -6,6 +6,7 @@
 //  • Writing: every new entry goes into a queue on the phone first, then is sent. No signal → it waits and
 //    is sent automatically when the phone is back online. Each entry carries its own Entry ID, so sending it
 //    twice (e.g. the connection dropped before the answer came back) still makes only one row.
+//    If the sheet can't be reached or has a hiccup, it's tried again by itself, a bit later each time.
 //  • Exchange rates: fetched once a day when online, kept on the phone and copied to the Exchange rates tab.
 import { readTab, appendRow, sheetReady } from './sheet-api.js';
 
@@ -47,7 +48,25 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 let cache = load(KEYS.cache, { at: null, tabs: {} });   // { at, tabs: { Expenses: [rows], … } }
 let queue = load(KEYS.queue, []);                       // [{ qid, tab, row, keyName, error? }]
 let rates = load(KEYS.rates, { date: null, source: '', rates: {} }); // rates: { THB: CAD per 1 THB, … }
-let syncing = false, refreshing = false, lastError = '', unreachable = false;
+let syncing = false, refreshing = false, refreshAgain = false, locked = false, lastError = '', unreachable = false;
+// Versions up to v34 marked entries "not saved" when Google sent an error page: those just need another try.
+queue.forEach(q => { if (/answered with a web page/.test(q.error || '')) delete q.error; });
+
+// Trying again by itself while something is waiting or the sheet can't be reached.
+const RETRY_MS = [15e3, 30e3, 60e3, 120e3, 300e3];
+const MAX_SCRIPT_ERRORS = 5; // the script itself failed this often for one entry: show it as "not saved"
+let retryTimer = 0, retries = 0;
+function retryLater() {
+  clearTimeout(retryTimer);
+  const waiting = () => queue.some(q => !q.error);
+  if (!unreachable && !waiting()) { retries = 0; return; }
+  if (!sheetReady() || !navigator.onLine) return; // the 'online' event starts it again
+  retryTimer = setTimeout(async () => {
+    retries++;
+    await sync();
+    if (unreachable && !waiting()) refresh();
+  }, RETRY_MS[Math.min(retries, RETRY_MS.length - 1)]);
+}
 const listeners = new Set();
 
 export const onChange = fn => listeners.add(fn);
@@ -92,6 +111,7 @@ export async function refresh() {
   refreshing = true; emit();
   try {
     const results = await Promise.all(TABS.map(t => readTab(t)));
+    if (locked) return;
     cache = { at: new Date().toISOString(), tabs: Object.fromEntries(TABS.map((t, i) => [t, results[i]])),
       budgetSummary: results[TABS.indexOf('Budget')].summary || {} };
     save(KEYS.cache, cache);
@@ -101,6 +121,8 @@ export async function refresh() {
     unreachable = !!err.network;
   } finally {
     refreshing = false; emit();
+    if (refreshAgain) { refreshAgain = false; refresh(); }
+    else retryLater();
   }
 }
 
@@ -156,6 +178,7 @@ export function add(tab, row, keyName = 'Entry ID') {
 
 // Send everything waiting, oldest first. Stops at the first "no signal" error (keeps the rest for later);
 // an entry the sheet refuses is kept, marked with the reason, so nothing is ever lost.
+// An error inside the script (e.g. Google was slow) is tried a few more times before it counts as refused.
 export async function sync() {
   if (syncing || !sheetReady() || !navigator.onLine) return;
   syncing = true; emit();
@@ -169,25 +192,38 @@ export async function sync() {
         queue = queue.filter(q => q.qid !== item.qid);
         sent++;
       } catch (err) {
+        const q = queue.find(q => q.qid === item.qid);
         if (err.network) offline = unreachable = true;
-        else { const q = queue.find(q => q.qid === item.qid); if (q) q.error = err.message; }
+        else if (err.code === 'script-error' && q && (q.tries = (q.tries || 0) + 1) < MAX_SCRIPT_ERRORS) offline = true;
+        else if (q) q.error = err.message;
       }
       save(KEYS.queue, queue);
       emit();
     }
   } finally {
     syncing = false; emit();
+    retryLater();
   }
-  if (sent) refresh();
+  // Already reading? Then that copy may be from just before these entries arrived: read once more after it.
+  if (sent) { if (refreshing) refreshAgain = true; else refresh(); }
 }
 
 export function retryFailed() {
-  queue.forEach(q => delete q.error);
+  queue.forEach(q => { delete q.error; delete q.tries; });
   save(KEYS.queue, queue); emit(); sync();
 }
 export function removeQueued(qid) {
   queue = queue.filter(q => q.qid !== qid);
   save(KEYS.queue, queue); emit();
+}
+
+// ── Locking the phone: forget the saved copy of the sheet ──
+// Entries that haven't reached the sheet yet are kept, or they would be lost.
+export const unsent = () => queue.length;
+export function forgetSheetCopy() {
+  locked = true;
+  cache = { at: null, tabs: {} };
+  try { localStorage.removeItem(KEYS.cache); } catch {}
 }
 
 // ── Exchange rates (CAD per 1 unit) ──
@@ -340,30 +376,51 @@ export function cashSpentOn(date, people) {
   return out;
 }
 
+const cashId = date => `E-CASH-${date}`;
+const cashRowOf = date => expenses().find(r => r['Entry ID'] === cashId(date));
+// The rate for a day's cash: the real ATM rate, else today's, else the one already saved for that day. 0 = none.
+function cashRate(cur, date) {
+  const row = cashRowOf(date);
+  return atmRate(cur) || rateFor(cur).rate || (row && row.Currency === cur ? num(row['Rate (CAD per 1 unit)']) : 0);
+}
+
+// Days (last two weeks) with cash spent that isn't in Expenses, or is there as 0: they still need a rate.
+export function cashNotAdded(people) {
+  const from = addDays(todayIso(), -14);
+  const dates = [...new Set(cashRows().filter(r => isType(r, 'count')).map(r => String(r.Date)))].filter(d => d >= from).sort();
+  return dates.map(date => ({ date, parts: cashSpentOn(date, people).filter(p => p.spent) }))
+    .filter(d => d.parts.length && !num(cashRowOf(d.date)?.['Amount (CAD)']));
+}
+
 // After a wallet count: one Expenses row for that day's cash spending (updated if counted again).
-export function saveDailyCash(date, people) {
+// Without a rate for every currency spent, nothing is written (it would count as 0): the result's
+// `missing` lists those currencies, and `typed` ({ currency: CAD per 1 unit }) gives them.
+export function saveDailyCash(date, people, typed = {}) {
   const parts = cashSpentOn(date, people);
   const byCur = {};
   for (const p of parts) byCur[p.cur] = (byCur[p.cur] || 0) + p.spent;
   const curs = Object.keys(byCur);
-  const rateOf = c => atmRate(c) || rateFor(c).rate;
+  const rateOf = c => typed[c] || cashRate(c, date);
+  const missing = curs.filter(c => byCur[c] && !rateOf(c));
+  if (missing.length) return { row: null, missing };
   const row = {
-    'Entry ID': `E-CASH-${date}`, Date: date, Category: 'Food and daily spending', What: 'Cash spent (wallet count)',
+    'Entry ID': cashId(date), Date: date, Category: 'Food and daily spending', What: 'Cash spent (wallet count)',
     'Use from': date, 'Show in daily planner': 'Yes', 'Paid with': 'Cash', Status: 'Paid', 'Added by': who() || people[0],
-    Notes: parts.map(p => `${p.person} ${Math.round(p.spent).toLocaleString('en-CA')} ${p.cur}`).join(' + ') + ' (from wallet counts)'
+    Notes: parts.map(p => `${p.person} ${Math.round(p.spent).toLocaleString('en-CA')} ${p.cur}`).join(' + ') + ' (from wallet counts)' +
+      (curs.some(c => typed[c]) ? '. Rate typed in by hand' : '')
   };
   if (curs.length === 1) {
     const c = curs[0];
-    Object.assign(row, { 'Amount (local currency)': byCur[c], Currency: c, 'Rate (CAD per 1 unit)': +rateOf(c).toPrecision(6) });
+    Object.assign(row, { 'Amount (local currency)': byCur[c], Currency: c, 'Rate (CAD per 1 unit)': +rateOf(c).toPrecision(6) || '' });
   } else {
     // More than one currency that day (e.g. crossing a border): one CAD total, the split is in Notes.
     row['Amount (CAD)'] = Math.round(curs.reduce((s, c) => s + byCur[c] * rateOf(c), 0) * 100) / 100;
     Object.assign(row, { 'Amount (local currency)': '', Currency: '', 'Rate (CAD per 1 unit)': '' });
   }
   const total = parts.reduce((t, p) => t + p.spent, 0);
-  if (!total && !expenses().some(r => r['Entry ID'] === row['Entry ID'])) return null; // nothing spent, nothing to fix
+  if (!total && !expenses().some(r => r['Entry ID'] === row['Entry ID'])) return { row: null, missing: [] }; // nothing spent, nothing to fix
   add('Expenses', row);
-  return row;
+  return { row, missing: [] };
 }
 
 // ── Start: load the saved copy, then refresh, send what's waiting and get today's rates ──

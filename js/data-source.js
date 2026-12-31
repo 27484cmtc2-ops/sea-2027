@@ -48,6 +48,8 @@ async function fetchSheet(url) {
   }
 }
 
+export function forgetSheetCsv() { try { localStorage.removeItem(SHEET_STORE); } catch {} }
+
 // Sheet rows are matched to stops by the `id` column (e.g. "stop-1"). If the row also has a
 // `city`, it must match that stop's city, so a moved row can't put dates on the wrong stop.
 // Filled-in cells replace the locked value; empty cells keep it.

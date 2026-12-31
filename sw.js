@@ -9,7 +9,7 @@
 //    (up to MAX_RUNTIME_TILES, oldest dropped first — like a normal browser cache).
 //    "Save maps for offline" fills a separate, permanent store (CARTO only).
 
-const VERSION = 'v34'; // bump this after changing app files to force phones to refresh
+const VERSION = 'v35'; // bump this after changing app files to force phones to refresh
 const SHELL = 'shell-' + VERSION;
 const FONTS = 'fonts';
 const TILES_RUNTIME = 'tiles-runtime';   // tiles you've viewed (trimmed)
@@ -54,7 +54,7 @@ self.addEventListener('fetch', e => {
 
   if (TILE_HOSTS.includes(url.hostname)) return e.respondWith(tile(req));
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') return e.respondWith(staleWhileRevalidate(req, FONTS));
-  if (url.origin !== location.origin) return; // everything else (e.g. Esri): normal network
+  if (url.origin !== location.origin) return; // everything else (the sheet, exchange rates): normal network
 
   if (url.pathname.endsWith('/data/trip.enc.json')) return e.respondWith(networkFirst(req));
   e.respondWith(staleWhileRevalidate(req, SHELL, req.mode === 'navigate'));

@@ -64,7 +64,8 @@ async function call(body) {
   const text = await res.text();
   let data;
   try { data = JSON.parse(text); } catch {
-    throw new Error('The script answered with a web page instead of data. Deploy it as a web app with "Who has access: Anyone" and use the address ending in /exec.');
+    // Google sometimes sends an error page for a minute or two: worth trying again later, like no signal.
+    throw netError('The script answered with a web page instead of data. This usually passes by itself. If it doesn’t: deploy it as a web app with "Who has access: Anyone" and use the address ending in /exec.');
   }
   if (!data.ok) {
     const e = new Error(MESSAGES[data.error] || data.message || 'The sheet said no.');

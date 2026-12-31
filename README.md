@@ -9,7 +9,8 @@ The trip details are locked with a passphrase, so this public repo and website s
 - `node tools/lock.mjs` scrambles that file into `data/trip.enc.json` (AES-256, key from the passphrase in
   `private/passphrase.txt`). Only the scrambled file goes online.
 - Each phone asks for the passphrase once and then remembers a key (not the passphrase), so it opens straight
-  away, offline too. Layers menu → **Lock this phone** makes it ask again.
+  away, offline too. Layers menu → **Lock this phone** makes it ask again and removes the saved copy of the sheet
+  (Planner and Money fill up again after unlocking, when online). Entries not sent yet are kept, and it warns you first.
 - **Changing the passphrase:** put the new one in `private/passphrase.txt`, run the lock script, upload
   `data/trip.enc.json`. Phones then ask for the new one.
 - A published Google Sheet is readable by anyone with its link, so keep only harmless columns there (see below).
@@ -169,7 +170,8 @@ currency-api on jsDelivr; both include VND), kept on the phone and written to th
 "1 CAD = how many …?".
 
 **Offline:** everything is saved on the phone first, then sent. With no signal it waits and is sent
-automatically when the phone is back online; the pill at the top says how many are waiting. Sending
+automatically when the phone is back online; the pill at the top says how many are waiting. If Google has a
+hiccup it's tried again by itself (after 15 seconds, then less often, up to every 5 minutes). Sending
 twice can't make two rows (each entry carries its own Entry ID). If the sheet refuses an entry (e.g. a
 name that's not on a dropdown list), it stays on the phone marked "not saved": tap the pill to try again
 or remove it.
@@ -185,7 +187,8 @@ Entries still waiting to sync are already counted.
   ("Add CAD"); it gives the real ATM rate (CAD charged ÷ cash received, averaged per currency).
 - **Count my wallet** (each night, each person): what's left. Cash spent = last count + withdrawals since
   − new count. The app keeps **one** Expenses row per day ("Cash spent (wallet count)", Food and daily
-  spending, Cash), converted at the average ATM rate (today's rate if there's none yet). Counting again the
+  spending, Cash), converted at the average ATM rate (today's rate if there's none yet; with no rate at all it asks,
+  and the day waits under "Not in Expenses yet"). Counting again the
   same day corrects it. A day with two currencies gets one CAD total, with the split in Notes.
 - **Cash on hand** per currency = each person's last count + withdrawals since.
 
