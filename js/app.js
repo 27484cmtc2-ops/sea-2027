@@ -1,6 +1,6 @@
 // App start-up: load the trip, draw the map, wire up the buttons.
 /* global L */
-import { loadTrip } from './data-source.js';
+import { loadTrip, forgetSheetCsv } from './data-source.js';
 import { BASEMAPS, ASIA_BOUNDS, CARTO_KEY, DEFAULT_BASEMAP } from './config.js';
 import { createMap, setBasemap, drawRoute, drawPins, selectPin, currentBasemap, highlightLeg, markHere, startRouteDot } from './map.js';
 import { initTimeline } from './timeline.js';
@@ -13,7 +13,7 @@ import { initPanels } from './panels.js';
 import { countdown, bookings, nextUp } from './trip-stats.js';
 import { initCountries, countries } from './countries.js';
 import { initSheetApi, testConnection } from './sheet-api.js';
-import { startMoney } from './money-store.js';
+import { startMoney, unsent, forgetSheetCopy } from './money-store.js';
 import * as planner from './planner.js';
 import * as money from './money.js';
 import { initQuickAdd, openQuickAdd } from './quickadd.js';
@@ -258,7 +258,13 @@ async function start() {
   showTab('map');
 
   // ── Lock this phone again (it will ask for the passphrase next time) ──
-  $('#forget-btn').onclick = () => { forgetKey(); location.reload(); };
+  // The saved copy of the sheet goes too (it isn't locked). It's read again after unlocking, when online.
+  $('#forget-btn').onclick = () => {
+    const n = unsent();
+    if (n && !confirm(`${n === 1 ? '1 entry hasn’t' : `${n} entries haven’t`} reached the sheet yet. ${n === 1 ? 'It stays' : 'They stay'} on this phone and will be sent after you unlock it again. Lock anyway?`)) return;
+    forgetKey(); forgetSheetCopy(); forgetSheetCsv();
+    location.reload();
+  };
 
   // ── First-time hint ──
   let seen = false; try { seen = localStorage.getItem('hint-seen'); } catch {}
